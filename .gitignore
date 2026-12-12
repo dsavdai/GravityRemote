@@ -1,0 +1,38 @@
+# macOS
+.DS_Store
+*.noindex/
+
+# Xcode / Swift
+DerivedData/
+DerivedData.noindex/
+build/
+*.xcuserdata/
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Android / Gradle
+GravityRemoteAndroid/.gradle/
+GravityRemoteAndroid/.kotlin/
+GravityRemoteAndroid/.idea/
+GravityRemoteAndroid/build/
+GravityRemoteAndroid/app/build/
+GravityRemoteAndroid/local.properties
+GravityRemoteAndroid/keystore/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local runtime & secrets
+*.log
+.env

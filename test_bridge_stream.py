@@ -36,6 +36,18 @@ def artifact(name, title, timestamp=None, content=""):
     }
 
 
+def ask(status="WAITING", text="Choose"):
+    return {
+        "type": "CORTEX_STEP_TYPE_ASK_QUESTION", "status": "CORTEX_STEP_STATUS_" + status,
+        "metadata": {"sourceTrajectoryStepInfo": {"trajectoryId": "trajectory", "stepIndex": 11}},
+        "askQuestion": {"questions": [
+            {"question": text, "options": [{"id": "one", "text": "First"}]},
+            {"question": "More", "isMultiSelect": True,
+             "options": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}]},
+        ]},
+    }
+
+
 class StreamTests:
     @classmethod
     def setUpClass(cls):
@@ -54,11 +66,13 @@ class StreamTests:
         session = SimpleNamespace(conv_id="test", attach_only=True, cancel_event=Mock())
 
         def emit(event):
-            if event["type"] in {"plan_update", "focus_update", "artifact_update", "user_message", "error"}:
+            if "askQuestion" in event or event["type"] in {"plan_update", "focus_update", "artifact_update", "user_message", "error"}:
                 batches[-1].append(event)
 
         def call(service, method, payload, timeout):
             if method == "GetCascadeTrajectorySteps":
+                if len(batches) >= len(snapshots) + 5:
+                    raise AssertionError("poll did not terminate")
                 batches.append([])
                 return {"steps": snapshots[min(len(batches), len(snapshots)) - 1]}
             state = "RUN_STATE_RUNNING" if len(batches) < len(snapshots) else "RUN_STATE_IDLE"
@@ -86,6 +100,70 @@ class StreamTests:
         self.assertEqual(len(batches), len(snapshots) + 4)
         self.assertEqual(batches[-4:], [[], [], [], []])
         return batches[:-4]
+
+    def test_question_history(self):
+        for status, state in [("WAITING", "waiting"), ("RUNNING", "waiting"),
+                              ("DONE", "answered"), ("CANCELED", "cancelled")]:
+            step = ask(status)
+            if state == "answered":
+                step["askQuestion"]["questions"][0]["selectedOptionIds"] = ["one"]
+            msg = self.bridge.parse_trajectory_steps_to_messages("test", [user("go"), step])[-1]
+            tool = msg["toolCalls"][0]
+            snapshot = tool["askQuestion"]
+            self.assertEqual(snapshot["status"], state)
+            self.assertEqual(snapshot["trajectoryId"], "trajectory")
+            self.assertTrue(snapshot["questions"][1]["isMultiSelect"])
+            if state == "waiting":
+                self.assertEqual(tool["verb"], "等待你回答")
+            if state == "answered":
+                self.assertEqual(snapshot["answers"][0]["selectedOptionIds"], ["one"])
+
+    def test_question_snapshot_replay(self):
+        first = [user("go"), ask()]
+        changed = [user("go"), ask(text="Updated")]
+        done = [user("go"), ask("DONE")]
+        batches = self.poll(first, first, changed, done, first, done + [ask()], changed, done + [ask("DONE")])
+        self.assertEqual([len(b) for b in batches], [1, 0, 1, 1, 0, 1, 0, 1])
+        self.assertEqual(batches[0][0]["toolStatus"], "awaitingApproval")
+        self.assertEqual(batches[3][0]["askQuestion"]["status"], "answered")
+        self.assertEqual(batches[5][0]["stepIndex"], 12)
+
+    def test_live_question_request(self):
+        b = self.bridge
+        with patch.object(b, "LS_CLIENT") as ls, patch.object(b, "STUDIO") as studio:
+            ls.call_json.side_effect = [{"steps": [ask()]}, {}]
+            answers = [{"writeInResponse": " custom "}, {"selectedOptionIds": ["b", "a"]}]
+            payload, status = b._submit_question("test", {"stepIndex": 11, "answers": answers})
+            self.assertTrue(payload["ok"])
+            self.assertEqual(status, 200)
+            args, kwargs = ls.call_json.call_args
+            self.assertFalse(kwargs["retry_on_error"])
+            self.assertEqual(args[1], "HandleCascadeUserInteraction")
+            self.assertEqual(args[2]["cascadeId"], "test")
+            interaction = args[2]["interaction"]
+            self.assertEqual(interaction["trajectoryId"], "trajectory")
+            self.assertEqual(interaction["stepIndex"], 11)
+            responses = interaction["askQuestion"]["responses"]
+            self.assertEqual(responses[0]["writeInResponse"], "custom")
+            self.assertEqual(responses[1]["selectedOptionIds"], ["b", "a"])
+            studio.invalidate_activity.assert_called_once_with("test")
+            ls.call_json.side_effect = [{"steps": [ask()]}, {}]
+            b._submit_question("test", {"stepIndex": 11, "cancelled": True})
+            self.assertEqual(ls.call_json.call_args.args[2]["interaction"]["askQuestion"], {"cancelled": True})
+
+    def test_reject_stale_or_invalid_question(self):
+        b = self.bridge
+        with patch.object(b, "LS_CLIENT") as ls:
+            ls.call_json.return_value = {"steps": [ask()]}
+            for answer in [{"selectedOptionIds": ["unknown"]}, {"selectedOptionIds": ["one"], "writeInResponse": "x"},
+                           {}, {"skipped": True, "selectedOptionIds": ["one"]}]:
+                self.assertEqual(b._submit_question("test", {
+                    "stepIndex": 11, "answers": [answer, {"skipped": True}],
+                })[1], 400)
+            self.assertEqual(b._submit_question("test", {"stepIndex": 11, "trajectoryId": "old"})[1], 409)
+            ls.call_json.return_value = {"steps": [ask("DONE")]}
+            self.assertEqual(b._submit_question("test", {"stepIndex": 11, "cancelled": True})[1], 409)
+            self.assertTrue(all(c.args[1] == "GetCascadeTrajectorySteps" for c in ls.call_json.call_args_list))
 
     def test_latest_plan_and_focus_in_place_and_appended(self):
         tail = [user("go"), plan(1), generic(title="old"), plan(2), generic(title="new")]

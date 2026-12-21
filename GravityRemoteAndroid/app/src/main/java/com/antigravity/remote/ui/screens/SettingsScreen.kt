@@ -101,7 +101,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
 
 @Composable
 fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
@@ -459,7 +458,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                         .clickable(enabled = !isCheckingUpdate) {
                             isCheckingUpdate = true
                             scope.launch {
-                                val (title, msg, dlUrl) = performGitHubUpdateCheck(appState)
+                                val (title, msg, dlUrl) = performGitHubUpdateCheck()
                                 updateDialogTitle = title
                                 updateDialogMessage = msg
                                 updateDownloadUrl = dlUrl
@@ -913,76 +912,26 @@ private fun SettingsToggleRow(
     }
 }
 
-private suspend fun performGitHubUpdateCheck(appState: AppState): Triple<String, String, String?> = withContext(Dispatchers.IO) {
+private suspend fun performGitHubUpdateCheck(): UpdateCheckResult = withContext(Dispatchers.IO) {
     val current = BuildConfig.VERSION_NAME
     val client = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    val base = appState.effectiveBaseURL?.trimEnd('/')
-    val host = appState.selectedHost
-    if (!base.isNullOrBlank() && host != null) {
-        val tok = appState.token(host)
-        val reqBuilder = Request.Builder().url("$base/api/v1/update/check?force=1")
-        if (tok.isNotBlank()) reqBuilder.header("Authorization", "Bearer $tok")
-        val bridgeRes = runCatching {
-            client.newCall(reqBuilder.build()).execute().use { resp ->
-                if (resp.isSuccessful) JSONObject(resp.body?.string().orEmpty()) else null
-            }
-        }.getOrNull()
-        if (bridgeRes != null) {
-            val hasUpdate = bridgeRes.optBoolean("hasUpdate", false)
-            val latest = bridgeRes.optString("latestVersion")
-            val notes = bridgeRes.optString("releaseNotes").trim()
-            val msg = bridgeRes.optString("message").ifBlank { "当前已是最新版本 v$current" }
-            val dl = bridgeRes.optString("releaseUrl").takeIf { it.isNotBlank() }
-            return@withContext Triple(
-                if (hasUpdate) "发现新版本 v$latest" else "版本检查",
-                if (hasUpdate && notes.isNotBlank()) notes else msg,
-                if (hasUpdate) dl else null
-            )
-        }
-    }
-
-    val repo = "miracle09140327/GravityRemote"
     val req = Request.Builder()
-        .url("https://api.github.com/repos/$repo/releases/latest")
+        .url("https://api.github.com/repos/$MD3_REPO/releases?per_page=20")
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "GravityRemote/$current")
+        .header("User-Agent", "Remote/$current")
         .build()
     runCatching {
         client.newCall(req).execute().use { resp ->
             when {
-                resp.code == 404 -> Triple("版本检查", "当前版本 v$current（GitHub 尚未发布更高公开版本）", null)
-                resp.isSuccessful -> {
-                    val obj = JSONObject(resp.body?.string().orEmpty())
-                    val latest = obj.optString("tag_name").trim().trimStart('v', 'V')
-                    val newer = compareSemver(latest, current) > 0
-                    val notes = obj.optString("body").trim().take(300)
-                    val dl = obj.optString("html_url").takeIf { it.isNotBlank() }
-                    if (newer) {
-                        Triple("发现新版本 v$latest", notes.ifBlank { "前往 GitHub 下载最新版。" }, dl)
-                    } else {
-                        Triple("已是最新版本", "当前已是最新版本 v$current。", null)
-                    }
-                }
-                else -> Triple("检查失败", "暂时无法连接到 GitHub（HTTP ${resp.code}），请稍后重试。", null)
+                resp.isSuccessful -> parseBranchReleaseUpdate(resp.body?.string().orEmpty(), current)
+                else -> UpdateCheckResult("检查失败", "暂时无法连接到 GitHub（HTTP ${resp.code}），请稍后重试。", null)
             }
         }
     }.getOrElse {
-        Triple("检查失败", "暂时无法连接到 GitHub，请确认网络后重试。", null)
+        UpdateCheckResult("检查失败", "暂时无法连接到 GitHub，请确认网络后重试。", null)
     }
-}
-
-private fun compareSemver(a: String, b: String): Int {
-    val pa = Regex("\\d+").findAll(a).map { it.value.toIntOrNull() ?: 0 }.toList()
-    val pb = Regex("\\d+").findAll(b).map { it.value.toIntOrNull() ?: 0 }.toList()
-    val len = maxOf(pa.size, pb.size)
-    for (i in 0 until len) {
-        val va = pa.getOrElse(i) { 0 }
-        val vb = pb.getOrElse(i) { 0 }
-        if (va != vb) return va.compareTo(vb)
-    }
-    return 0
 }

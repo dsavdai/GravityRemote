@@ -2,6 +2,7 @@ name: Android APK
 
 on:
   push:
+    branches: [feat/md3-expressive]
   workflow_dispatch:
 
 permissions:
@@ -35,12 +36,12 @@ jobs:
           apk="app/build/outputs/apk/debug/app-debug.apk"
           "$tools/apksigner" verify "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.gravityremote.app'" "$RUNNER_TEMP/badging.txt"
-          mv "$apk" GravityRemote-Android.apk
+          grep -F "package: name='com.gravityremote.app.md3'" "$RUNNER_TEMP/badging.txt"
+          mv "$apk" GravityRemote-Android-MD3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: GravityRemote-Android.apk
-          path: GravityRemoteAndroid/GravityRemote-Android.apk
+          name: GravityRemote-Android-MD3.apk
+          path: GravityRemoteAndroid/GravityRemote-Android-MD3.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 30

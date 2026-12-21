@@ -44,6 +44,7 @@ android {
 
     buildTypes {
         release {
+            applicationIdSuffix = ".md3"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -56,6 +57,7 @@ android {
             }
         }
         debug {
+            applicationIdSuffix = ".md3"
             isMinifyEnabled = false
         }
     }

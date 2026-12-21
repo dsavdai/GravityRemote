@@ -1,25 +1,14 @@
 package com.antigravity.remote.ui.screens
 
-import androidx.compose.ui.unit.Dp
-import com.antigravity.remote.ui.theme.groupedShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +17,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +41,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,11 +54,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.antigravity.remote.BuildConfig
 import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.AppAppearanceMode
@@ -84,14 +82,14 @@ import com.antigravity.remote.ui.theme.AntigravityColors
 import com.antigravity.remote.ui.theme.LiveStatusDot
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 import com.antigravity.remote.ui.theme.OfficialModelLogo
+import com.antigravity.remote.ui.theme.groupedShape
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
-
 
 @Composable
 fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
@@ -276,7 +274,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                             Box {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp).semantics { contentDescription = "????" }
+                                        .size(48.dp).semantics { contentDescription = "设备选项" }
                                         .clip(CircleShape)
                                         .clickable { menuHostId = host.id },
                                     contentAlignment = Alignment.Center
@@ -309,7 +307,6 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
 
                     }
                 }
-
 
                 Row(
                     modifier = Modifier
@@ -371,7 +368,6 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                     )
                 }
 
-
                 Box {
                     SettingsPickerRow(
                         title = "工具执行策略",
@@ -421,7 +417,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                 }
 
                 if (Build.VERSION.SDK_INT >= 31) {
-                    SettingsToggleRow("???? ? Dynamic Color", prefs.dynamicColor) { enabled ->
+                    SettingsToggleRow("动态取色 · Dynamic Color", prefs.dynamicColor) { enabled ->
                         appState.updatePreferences { it.copy(dynamicColor = enabled) }
                     }
                 }
@@ -447,20 +443,17 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                     }
                 }
 
-
                 SettingsToggleRow(
                     title = "网络切换自动重连",
                     checked = prefs.autoReconnect,
                     onCheckedChange = { checked -> appState.updatePreferences { it.copy(autoReconnect = checked) } }
                 )
 
-
                 SettingsToggleRow(
                     title = "代码块显示行号",
                     checked = prefs.showCodeLineNumbers,
                     onCheckedChange = { checked -> appState.updatePreferences { it.copy(showCodeLineNumbers = checked) } }
                 )
-
 
                 SettingsToggleRow(
                     title = "显示配额状态徽标",
@@ -741,7 +734,6 @@ private fun IslandBadge(label: String, value: String, ok: Boolean?) {
 
 @Composable
 private fun SectionHeader(title: String) {
-    val tokens = LocalSurfaceTokens.current
     Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,

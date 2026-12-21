@@ -1,27 +1,16 @@
 package com.antigravity.remote.ui.components
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,24 +20,23 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -60,15 +48,20 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.antigravity.remote.model.ThinkingEffortLevel
-import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -137,29 +130,6 @@ fun EffortMaterialSlider(
         ((progress - energyStart) / max(0.001f, 1f - energyStart)).coerceIn(0f, 1f)
     } else 0f
 
-    var frameSeconds by remember { mutableStateOf(0.0) }
-    // 拖拽中全速跟手刷新，静止态大幅降频（避免默认 HIGH 档位常驻 120fps 满帧耗电）
-    LaunchedEffect(energyLevel > 0.01f, isDragging) {
-        if (energyLevel > 0.01f) {
-            if (isDragging) {
-                var startNanos = 0L
-                while (true) {
-                    withFrameNanos { frameNanos ->
-                        if (startNanos == 0L) startNanos = frameNanos
-                        frameSeconds = (frameNanos - startNanos) / 1_000_000_000.0
-                    }
-                }
-            } else {
-                var t = frameSeconds
-                while (true) {
-                    delay(66L)
-                    t += 0.066
-                    frameSeconds = t
-                }
-            }
-        }
-    }
-
     val knobSize = 32.dp
     val knobScale by animateFloatAsState(
         targetValue = if (isDragging) 1.08f else 1.0f,
@@ -197,7 +167,7 @@ fun EffortMaterialSlider(
                 modifier = Modifier
                 .fillMaxSize()
                 .semantics {
-                    contentDescription = "????"
+                    contentDescription = "思考强度"
                     stateDescription = levels[selectedIndex].shortTitle
                     progressBarRangeInfo = ProgressBarRangeInfo(
                         selectedIndex.toFloat(), 0f..levels.lastIndex.toFloat(), (levels.size - 2).coerceAtLeast(0)
@@ -248,7 +218,6 @@ fun EffortMaterialSlider(
                         )
                         .clip(CircleShape)
                         .background(colors.surfaceContainerHighest)
-
                 )
 
                 // 2. 动态渐变填充 + 扫光 + 22 颗星尘粒子
@@ -281,10 +250,16 @@ fun EffortMaterialSlider(
                                 )
                         )
 
-                        Canvas(modifier = Modifier.fillMaxSize()) {
+                        val frameSeconds by rememberInfiniteTransition(label = "effort shimmer").animateFloat(
+                        initialValue = 0f,
+                        targetValue = 2.4f,
+                        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+                        label = "effort phase"
+                    )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
                             val w = size.width
                             val h = size.height
-                            val t = frameSeconds
+                            val t = frameSeconds.toDouble()
 
                             // 2.4s 右→左高光扫光层
                             val sweepPhase = ((t / 2.4) % 1.0).toFloat()
@@ -301,7 +276,7 @@ fun EffortMaterialSlider(
                             )
 
                             // 22 颗黄金比确定性星尘粒子
-                            val speed = 0.28 + 0.30 * energyLevel
+                            val speed = 1.0 / 2.4
                             val starOpacity = min(1.0, energyLevel * 1.25)
                             for (p in STAR_PARTICLES) {
                                 if (energyLevel < p.threshold * 0.72) continue

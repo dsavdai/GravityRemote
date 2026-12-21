@@ -10,11 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,8 +28,6 @@ import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.ui.platform.LocalClipboardManager
-import org.json.JSONObject
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -68,8 +69,9 @@ import com.antigravity.remote.service.ConversationServiceClient
 import com.antigravity.remote.state.AppState
 import com.antigravity.remote.ui.theme.AntigravityColors
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-import kotlinx.coroutines.launch
 import java.net.URI
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 private data class ProbeResultRow(
     val label: String,
@@ -140,7 +142,7 @@ fun AddHostPairingSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .navigationBarsPadding()
+
                 .padding(bottom = 20.dp)
         ) {
             // 顶栏
@@ -205,7 +207,7 @@ fun AddHostPairingSheet(
                             .weight(1f)
                             .clip(RoundedCornerShape(8.5.dp))
                             .background(if (sel) tokens.cardSurface else Color.Transparent)
-                            .clickable { mode = tab }
+                            .heightIn(min = 48.dp).selectable(selected = sel, role = Role.Tab) { mode = tab }
                             .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -280,7 +282,7 @@ fun AddHostPairingSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .heightIn(min = 48.dp).clickable {
                                         adoptTokenDraft = ""
                                         adoptingDiscovered = disc
                                     }
@@ -611,7 +613,7 @@ private fun HostManualFormContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = canTestOrSave && !isTesting, onClick = onRunTest)
+                    .heightIn(min = 48.dp).clickable(enabled = canTestOrSave && !isTesting, onClick = onRunTest)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -688,7 +690,7 @@ fun HostEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .navigationBarsPadding()
+
                 .padding(bottom = 20.dp)
         ) {
             Row(
@@ -823,7 +825,7 @@ fun HostEditorSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = canTestOrSave && !isTesting) {
+                            .heightIn(min = 48.dp).clickable(enabled = canTestOrSave && !isTesting) {
                                 isTesting = true
                                 testResults = emptyList()
                                 scope.launch {

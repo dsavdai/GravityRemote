@@ -1,14 +1,7 @@
 package com.antigravity.remote.ui
 
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.windowInsetsPadding
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -21,15 +14,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -38,9 +34,9 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -72,6 +68,7 @@ import com.antigravity.remote.ui.screens.ProjectDetailScreen
 import com.antigravity.remote.ui.screens.RunningConversationsScreen
 import com.antigravity.remote.ui.screens.SettingsScreen
 import com.antigravity.remote.ui.screens.WorkspaceScreen
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 import com.antigravity.remote.ui.theme.SemanticGreen
 import com.antigravity.remote.ui.theme.SemanticRed
@@ -124,7 +121,6 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
     var bottomNavContentHeightDp by remember { mutableStateOf(88.dp) }
 
     val showBottomBar = currentRoute == Route.MAIN && !isImeOpen
-
 
     Box(
         modifier = Modifier

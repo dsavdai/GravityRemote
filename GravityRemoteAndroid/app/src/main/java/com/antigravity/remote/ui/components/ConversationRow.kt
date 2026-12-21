@@ -1,48 +1,40 @@
 package com.antigravity.remote.ui.components
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.layout.heightIn
-import com.antigravity.remote.ui.theme.ExpressiveMotion
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-import com.antigravity.remote.ui.theme.SemanticBlue
-import com.antigravity.remote.ui.theme.SemanticAmber
 import com.antigravity.remote.ui.theme.SemanticBadgeTone
-import com.antigravity.remote.ui.theme.SemanticGreen
 import com.antigravity.remote.ui.theme.StatusBadgePill
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-
 
 @Composable
 fun WeChatStyleConversationRow(
@@ -75,7 +67,7 @@ fun WeChatStyleConversationRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 第一行：按主次优先级显示状态指示点 + 标题（最多 2 行） + 置顶/星标微标 + 相对/简短时间
+        // 第一行：标题（最多 2 行） + 置顶/星标微标 + 相对/简短时间
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -137,10 +129,10 @@ fun WeChatStyleConversationRow(
             ) {
                 if (hasStatusPill) {
                     val (status, tone) = when {
-                        needsDecision -> "???" to SemanticBadgeTone.DANGER
-                        showUnread -> "??" to SemanticBadgeTone.INFO
-                        isActive -> "???" to SemanticBadgeTone.SUCCESS
-                        else -> "??" to SemanticBadgeTone.WARNING
+                        needsDecision -> "待决策" to SemanticBadgeTone.DANGER
+                        showUnread -> "未读" to SemanticBadgeTone.INFO
+                        isActive -> "运行中" to SemanticBadgeTone.SUCCESS
+                        else -> "待命" to SemanticBadgeTone.WARNING
                     }
                     StatusBadgePill(
                         text = status,

@@ -1,12 +1,5 @@
 package com.antigravity.remote.ui.components
 
-import androidx.compose.material3.MaterialTheme
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.animateColorAsState
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -15,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,6 +28,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -42,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Close
@@ -56,6 +51,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,14 +66,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,14 +86,15 @@ import com.antigravity.remote.model.StudioOverview
 import com.antigravity.remote.model.ThinkingEffortLevel
 import com.antigravity.remote.ui.markdown.FileTypeMicroIcon
 import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 import com.antigravity.remote.ui.theme.OfficialModelLogo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val MAX_ATTACHMENTS = 8
 private const val MAX_ATTACHMENT_BYTES = 18 * 1024 * 1024
@@ -350,8 +347,8 @@ fun MorphingComposerBar(
                         cursorBrush = SolidColor(tokens.accentColor),
                         modifier = Modifier
                             .fillMaxWidth().heightIn(min = 48.dp)
-                        .semantics { contentDescription = placeholder }
-                        .padding(vertical = 12.dp)
+                            .semantics { contentDescription = placeholder }
+                            .padding(vertical = 12.dp)
                             .focusRequester(focusRequester)
                     )
                 }
@@ -492,7 +489,7 @@ fun MorphingComposerBar(
                             if (showSlashDeck) tokens.accentSubtleBg
                             else tokens.subtleFill
                         )
-                        .semantics { contentDescription = if (showSlashDeck) "??????" else "??????" }
+                        .semantics { contentDescription = if (showSlashDeck) "关闭指令菜单" else "打开指令菜单" }
                             .clickable { showSlashDeck = !showSlashDeck },
                     contentAlignment = Alignment.Center
                 ) {
@@ -550,7 +547,7 @@ fun MorphingComposerBar(
                         .heightIn(min = toolbarButtonHeight)
                         .clip(toolbarButtonShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                        .clickable(onClickLabel = "?????????") { showModelSheet = true }
+                        .clickable(onClickLabel = "选择模型与思考强度") { showModelSheet = true }
                         .padding(horizontal = toolbarHorizontalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(toolbarItemSpacing)
@@ -604,7 +601,7 @@ fun MorphingComposerBar(
                             .heightIn(min = toolbarButtonHeight)
                             .clip(toolbarButtonShape)
                             .background(tokens.subtleFill)
-                            .clickable(onClickLabel = "?????") {
+                            .clickable(onClickLabel = "查看上下文") {
                                 onOpenContextSheet?.invoke()
                                 showContextSheet = true
                             }
@@ -786,7 +783,7 @@ private fun PendingAttachmentsStrip(
                 CircularProgressIndicator(
                     modifier = Modifier.size(14.dp),
                     strokeWidth = 2.dp,
-                    color = AntigravityColors.BrandBlue
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text("读取中…", fontSize = 12.sp, color = tokens.secondaryText)
             }

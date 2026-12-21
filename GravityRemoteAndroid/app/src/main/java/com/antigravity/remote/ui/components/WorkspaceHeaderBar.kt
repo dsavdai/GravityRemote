@@ -1,17 +1,12 @@
 package com.antigravity.remote.ui.components
 
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -20,22 +15,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.antigravity.remote.model.ConnectionHealth
 import com.antigravity.remote.ui.theme.AntigravityBrandMark
 import com.antigravity.remote.ui.theme.AntigravityColors
 import com.antigravity.remote.ui.theme.LiveStatusDot
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-
 
 @Composable
 fun WorkspaceHeaderBar(
@@ -75,8 +71,7 @@ fun WorkspaceHeaderBar(
                     .heightIn(min = 48.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.secondaryContainer)
-
-                    .clickable(onClickLabel = "????", role = Role.Button, onClick = onTapConnection)
+                    .clickable(onClickLabel = "切换连接", role = Role.Button, onClick = onTapConnection)
                     .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -98,11 +93,9 @@ fun WorkspaceHeaderBar(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-
                     .clip(CircleShape)
                     .background(tokens.primaryActionBg)
-
-                    .clickable(onClickLabel = "???????", role = Role.Button, onClick = onTapReconnect),
+                    .clickable(onClickLabel = "刷新数据与连接", role = Role.Button, onClick = onTapReconnect),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {

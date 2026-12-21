@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -477,7 +477,7 @@ private fun MarkdownInlineImageBlock(
                 .fillMaxWidth()
                 .clip(shape)
                 .border(0.75.dp, tokens.cardBorder, shape)
-                .then(if (onOpenImage != null) Modifier.clickable { onOpenImage(url) } else Modifier)
+                .then(if (onOpenImage != null) Modifier.heightIn(min = 48.dp).clickable { onOpenImage(url) } else Modifier)
         ) {
             Image(
                 bitmap = bitmap!!,
@@ -495,7 +495,7 @@ private fun MarkdownInlineImageBlock(
                 .clip(RoundedCornerShape(10.dp))
                 .background(tokens.subtleFill)
                 .border(0.7.dp, tokens.cardBorder, RoundedCornerShape(10.dp))
-                .then(if (onOpenImage != null) Modifier.clickable { onOpenImage(url) } else Modifier)
+                .then(if (onOpenImage != null) Modifier.heightIn(min = 48.dp).clickable { onOpenImage(url) } else Modifier)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -553,10 +553,10 @@ private fun MarkdownCodeBlockView(
         SyntaxHighlighter.highlight(code, language, tokens.isDark, cacheResult = !isStreaming)
     }
 
-    val containerBg = if (tokens.isDark) Color(0xFF161619) else Color(0xFFF6F8FC)
-    val headerBg = if (tokens.isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.035f)
-    val borderColor = if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
-    val shape = RoundedCornerShape(12.dp)
+    val containerBg = tokens.cardSurface
+    val headerBg = tokens.subtleFill
+    val borderColor = tokens.cardBorder
+    val shape = MaterialTheme.shapes.large
 
     Column(
         modifier = Modifier
@@ -569,13 +569,14 @@ private fun MarkdownCodeBlockView(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(headerBg)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = language.ifEmpty { "text" },
-                fontSize = 11.5.sp,
+                style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.weight(1f), maxLines = 1,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace,
                 color = tokens.secondaryText
@@ -589,21 +590,19 @@ private fun MarkdownCodeBlockView(
                 )
             }
 
-            Spacer(modifier = Modifier.weight(1f))
-
             // 自动换行切换
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .size(48.dp).clip(CircleShape)
                     .background(if (softWrap) AntigravityColors.BrandBlue.copy(alpha = 0.14f) else Color.Transparent)
                     .clickable { softWrap = !softWrap }
-                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                    .padding(14.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.WrapText,
                     contentDescription = "自动换行",
                     tint = if (softWrap) AntigravityColors.BrandBlue else tokens.secondaryText,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -611,22 +610,22 @@ private fun MarkdownCodeBlockView(
             if (lines.size >= 8) {
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .size(48.dp).clip(CircleShape)
                         .clickable { showFullScreen = true }
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                        .padding(14.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.OpenInFull,
                         contentDescription = "全屏查看",
                         tint = tokens.secondaryText,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
             Row(
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .heightIn(min = 48.dp).clip(CircleShape)
                     .clickable {
                         clipboard.setText(AnnotatedString(code))
                         copied = true

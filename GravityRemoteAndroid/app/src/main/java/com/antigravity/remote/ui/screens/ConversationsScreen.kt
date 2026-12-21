@@ -1,18 +1,5 @@
 package com.antigravity.remote.ui.screens
 
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import com.antigravity.remote.ui.theme.groupedShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.Dp
-import androidx.compose.runtime.key
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,15 +18,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -75,6 +66,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -85,6 +77,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,11 +89,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antigravity.remote.model.ProjectSummary
@@ -113,13 +109,15 @@ import com.antigravity.remote.ui.components.dismissKeyboardOnScrollOrBlankTap
 import com.antigravity.remote.ui.markdown.FilePreviewTarget
 import com.antigravity.remote.ui.theme.AmbientCanvasBackground
 import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 import com.antigravity.remote.ui.theme.SemanticBadgeTone
 import com.antigravity.remote.ui.theme.StatusBadgePill
-import kotlinx.coroutines.launch
+import com.antigravity.remote.ui.theme.groupedShape
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 enum class ConversationFilterTab(val title: String) {
     ACTIVE("全部"),
@@ -430,19 +428,19 @@ fun ConversationsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = "会话",
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = tokens.primaryText
                 )
 
                 // 筛选菜单胶囊
-                Box {
+                Box(Modifier.weight(1f)) {
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
@@ -542,12 +540,10 @@ fun ConversationsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
-
                 // 搜索开关
                 Box(
                     modifier = Modifier
-                        .size(48.dp).semantics { contentDescription = if (isSearchVisible) "????" else "????" }
+                        .size(48.dp).semantics { contentDescription = if (isSearchVisible) "关闭搜索" else "搜索会话" }
                         .clip(CircleShape)
                         .clickable {
                             if (isSearchVisible) {
@@ -570,7 +566,7 @@ fun ConversationsScreen(
                 // 视图模式切换（工作区树 ↔ 时间流）
                 Box(
                     modifier = Modifier
-                        .size(48.dp).semantics { contentDescription = if (viewMode == ThreadListViewMode.WORKSPACES) "??????" else "??????" }
+                        .size(48.dp).semantics { contentDescription = if (viewMode == ThreadListViewMode.WORKSPACES) "切换到时间线" else "切换到工作区" }
                         .clip(CircleShape)
                         .clickable {
                             viewMode = if (viewMode == ThreadListViewMode.WORKSPACES) {
@@ -592,7 +588,7 @@ fun ConversationsScreen(
                 // 新建会话
                 Box(
                     modifier = Modifier
-                        .size(48.dp).semantics { contentDescription = "????" }
+                        .size(48.dp).semantics { contentDescription = "新建会话" }
                         .clip(CircleShape).background(tokens.primaryActionBg)
                         .clickable(enabled = appState.selectedHost != null) {
                             onNewConversation(initialNewProjectId)
@@ -621,7 +617,6 @@ fun ConversationsScreen(
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                         .clip(searchShape)
                         .background(tokens.subtleFill)
-
                         .heightIn(min = 56.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -783,7 +778,7 @@ fun ConversationsScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .clip(CircleShape)
-                                                    .clickable { showCreateProject = true }
+                                                    .heightIn(min = 48.dp).clickable { showCreateProject = true }
                                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -836,7 +831,7 @@ fun ConversationsScreen(
                                                 .clip(shape)
                                                 .background(tokens.cardSurface)
                                                 .border(0.75.dp, tokens.cardBorder, shape)
-                                                .clickable { showCreateProject = true }
+                                                .heightIn(min = 48.dp).clickable { showCreateProject = true }
                                                 .padding(14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1125,13 +1120,12 @@ private fun ProjectWorkspaceTreeCard(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
     ) {
         // 项目工作区头行
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggleExpand)
+                .heightIn(min = 48.dp).clickable(onClick = onToggleExpand)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1208,7 +1202,7 @@ private fun ProjectWorkspaceTreeCard(
             // 快捷新建会话
             Box(
                 modifier = Modifier
-                    .size(48.dp).semantics { contentDescription = "??????" }
+                    .size(48.dp).semantics { contentDescription = "新建项目会话" }
                     .clip(CircleShape)
                     .background(tokens.subtleFill)
                     .clickable(onClick = onNewConversationInProject),
@@ -1221,7 +1215,7 @@ private fun ProjectWorkspaceTreeCard(
             Box {
                 Box(
                     modifier = Modifier
-                        .size(48.dp).semantics { contentDescription = "????" }
+                        .size(48.dp).semantics { contentDescription = "项目选项" }
                         .clip(CircleShape)
                         .clickable { showProjectMenu = true },
                     contentAlignment = Alignment.Center
@@ -1300,7 +1294,7 @@ private fun ProjectWorkspaceTreeCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = onNewConversationInProject)
+                            .heightIn(min = 48.dp).clickable(onClick = onNewConversationInProject)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1332,7 +1326,7 @@ private fun ProjectWorkspaceTreeCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(onClick = onOpenProjectDetail)
+                                .heightIn(min = 48.dp).clickable(onClick = onOpenProjectDetail)
                                 .padding(horizontal = 15.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1380,12 +1374,11 @@ private fun GlobalWorkspaceCard(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggleExpand)
+                .heightIn(min = 48.dp).clickable(onClick = onToggleExpand)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1405,7 +1398,7 @@ private fun GlobalWorkspaceCard(
             }
             Box(
                 modifier = Modifier
-                    .size(48.dp).semantics { contentDescription = "??????" }
+                    .size(48.dp).semantics { contentDescription = "新建全局会话" }
                     .clip(CircleShape)
                     .background(tokens.subtleFill)
                     .clickable(onClick = onNewGlobalConversation),
@@ -1434,7 +1427,7 @@ private fun GlobalWorkspaceCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = onNewGlobalConversation)
+                            .heightIn(min = 48.dp).clickable(onClick = onNewGlobalConversation)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1466,7 +1459,7 @@ private fun GlobalWorkspaceCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(onClick = onOpenGlobalDetail)
+                                .heightIn(min = 48.dp).clickable(onClick = onOpenGlobalDetail)
                                 .padding(horizontal = 15.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1618,7 +1611,7 @@ private fun SwipeableConversationItem(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.combinedClickable(
                     onClick = onOpenConversation,
-                    onLongClickLabel = "????",
+                    onLongClickLabel = "会话选项",
                     onLongClick = { onSetMenuExpanded(true) }
                 )
             )

@@ -1,26 +1,10 @@
 package com.antigravity.remote.ui.components
 
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,26 +40,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antigravity.remote.state.MainTab
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 import com.antigravity.remote.ui.theme.NotificationCountBadge
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
+import kotlinx.coroutines.launch
 
 @Composable
 fun FloatingMaterialNavBar(
@@ -167,7 +162,6 @@ fun FloatingMaterialNavBar(
                     )
                     .clip(CircleShape)
                     .background(tokens.navContainerBg)
-
             )
 
             BoxWithConstraints(
@@ -308,7 +302,6 @@ fun FloatingMaterialNavBar(
                             )
                             .clip(CircleShape)
                             .background(pillFillColor)
-
                     )
 
                     Row(
@@ -324,19 +317,19 @@ fun FloatingMaterialNavBar(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                        .fillMaxHeight()
-                        .semantics(mergeDescendants = true) {
-                            role = Role.Tab
-                            selected = selectedTab == tab
-                            onClick { onSelectTab(tab); true }
-                        }
-                        .onKeyEvent {
-                            if (it.type == KeyEventType.KeyUp && (it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter)) {
-                                onSelectTab(tab)
-                                true
-                            } else false
-                        }
-                        .focusable()
+                                    .fillMaxHeight()
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Tab
+                                        selected = selectedTab == tab
+                                        onClick { onSelectTab(tab); true }
+                                    }
+                                    .onKeyEvent {
+                                        if (it.type == KeyEventType.KeyUp && (it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter)) {
+                                            onSelectTab(tab)
+                                            true
+                                        } else false
+                                    }
+                                    .focusable()
                                     .graphicsLayer {
                                         scaleX = itemLiftScale
                                         scaleY = itemLiftScale

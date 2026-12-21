@@ -1,13 +1,9 @@
 package com.antigravity.remote.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +17,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -31,20 +29,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antigravity.remote.model.OrchestratorPlannerModel
-import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 
 /**
@@ -69,7 +66,7 @@ fun OrchestratorPlannerButtonGroup(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(56.dp)
                 .clip(CircleShape)
                 .background(tokens.subtleFill)
                 .border(0.7.dp, tokens.cardBorder, CircleShape)
@@ -78,7 +75,7 @@ fun OrchestratorPlannerButtonGroup(
             val slotWidth = maxWidth / planners.size
             val offsetX by animateDpAsState(
                 targetValue = slotWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = ExpressiveMotion.spatial(),
                 label = "planner_pill_offset"
             )
 
@@ -91,7 +88,7 @@ fun OrchestratorPlannerButtonGroup(
                     .background(tokens.primaryActionBg)
             )
 
-            Row(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxSize().selectableGroup()) {
                 planners.forEach { planner ->
                     val isSelected = planner == selectedPlanner
                     val textColor by animateColorAsState(
@@ -108,10 +105,7 @@ fun OrchestratorPlannerButtonGroup(
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
+                            .selectable(selected = isSelected, role = Role.RadioButton) {
                                 if (!isSelected) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectPlanner(planner)

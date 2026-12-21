@@ -1,9 +1,5 @@
 package com.antigravity.remote.ui.components
 
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -77,6 +73,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,7 +90,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -105,6 +101,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -131,15 +129,16 @@ import com.antigravity.remote.ui.markdown.FileTypeMicroIcon
 import com.antigravity.remote.ui.markdown.MarkdownRenderView
 import com.antigravity.remote.ui.markdown.MarkdownTextTone
 import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 桌面级对话时间线统一组件库（1:1 对齐 iOS DesktopChatComponents）
@@ -147,7 +146,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun LivePulseDot(
-    color: Color = AntigravityColors.BrandBlue,
+    color: Color = MaterialTheme.colorScheme.primary,
     size: Dp = 7.dp,
     modifier: Modifier = Modifier
 ) {
@@ -380,7 +379,7 @@ fun DesktopUserMessageRow(
 
                 MessageDeliveryStatus.SENDING -> {
                     LivePulseDot(
-                        color = AntigravityColors.BrandBlue,
+                        color = MaterialTheme.colorScheme.primary,
                         size = 5.5.dp,
                         modifier = Modifier.padding(end = 8.dp)
                     )
@@ -391,11 +390,11 @@ fun DesktopUserMessageRow(
                         text = "已排队",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AntigravityColors.BrandBlue,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .padding(end = 8.dp)
                             .clip(CircleShape)
-                            .background(AntigravityColors.BrandBlue.copy(alpha = 0.13f))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -408,13 +407,11 @@ fun DesktopUserMessageRow(
                     Column(
                         modifier = Modifier
                             .widthIn(max = 310.dp)
-
                             .clip(bubbleShape)
                             .background(bubbleBg)
-
                             .combinedClickable(
                                 onClick = { showMenu = true },
-                        onLongClickLabel = "????",
+                        onLongClickLabel = "消息选项",
                                 onLongClick = { showMenu = true }
                             )
                             .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -581,14 +578,13 @@ fun DesktopPlanStepsCard(
 
             .clip(shape)
             .background(cardBg)
-
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth().heightIn(min = 48.dp)
-                .semantics { stateDescription = if (effectiveExpanded) "???" else "???" }
+                .semantics { stateDescription = if (effectiveExpanded) "已展开" else "已折叠" }
                 .clickable {
                     isExpanded = !isExpanded
                 },
@@ -1084,13 +1080,13 @@ fun DesktopAssistantTurnView(
                 modifier = Modifier.padding(vertical = 4.dp)
             ) {
                 if (pulseTarget == ActivePulseTarget.Placeholder) {
-                    LivePulseDot(color = AntigravityColors.BrandBlue, size = 6.5.dp)
+                    LivePulseDot(color = MaterialTheme.colorScheme.primary, size = 6.5.dp)
                 } else {
                     Box(
                         modifier = Modifier
                             .size(9.dp)
                             .clip(CircleShape)
-                            .border(2.dp, AntigravityColors.BrandBlue.copy(alpha = 0.85f), CircleShape)
+                            .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), CircleShape)
                     )
                 }
                 Text(
@@ -1321,14 +1317,14 @@ private fun WorkedForCollapsibleView(
             modifier = Modifier
                 .fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .semantics { stateDescription = if (expanded) "???" else "???" }
+                .semantics { stateDescription = if (expanded) "已展开" else "已折叠" }
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (!expanded && hasActivePulseInside) {
-                LivePulseDot(color = AntigravityColors.BrandBlue, size = 5.5.dp)
+                LivePulseDot(color = MaterialTheme.colorScheme.primary, size = 5.5.dp)
             }
             Text(
                 text = headerLabel,
@@ -1442,19 +1438,19 @@ private fun CollapsibleThinkingBlock(
             modifier = Modifier
                 .fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .semantics { stateDescription = if (expanded) "???" else "???" }
+                .semantics { stateDescription = if (expanded) "已展开" else "已折叠" }
                 .clickable(enabled = hasBody) { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (isActive && allowPulse) {
-                LivePulseDot(color = AntigravityColors.BrandBlue, size = 5.dp)
+                LivePulseDot(color = MaterialTheme.colorScheme.primary, size = 5.dp)
             } else {
                 Icon(
                     imageVector = Icons.Rounded.Psychology,
                     contentDescription = null,
-                    tint = if (isActive) AntigravityColors.BrandBlue else tokens.tertiaryText,
+                    tint = if (isActive) MaterialTheme.colorScheme.primary else tokens.tertiaryText,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -1551,14 +1547,14 @@ private fun CollapsibleToolGroupBlock(
             modifier = Modifier
                 .fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .semantics { stateDescription = if (expanded) "???" else "???" }
+                .semantics { stateDescription = if (expanded) "已展开" else "已折叠" }
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (!expanded && hasPulsingChild) {
-                LivePulseDot(color = AntigravityColors.BrandBlue, size = 5.dp)
+                LivePulseDot(color = MaterialTheme.colorScheme.primary, size = 5.dp)
             }
             Text(
                 text = "$summaryVerb (${tools.size})",
@@ -1666,12 +1662,12 @@ private fun DesktopToolStepRow(
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    effectivelyRunning && allowPulse -> LivePulseDot(color = AntigravityColors.BrandBlue, size = 5.dp)
+                    effectivelyRunning && allowPulse -> LivePulseDot(color = MaterialTheme.colorScheme.primary, size = 5.dp)
                     effectivelyRunning -> Box(
                         modifier = Modifier
                             .size(9.dp)
                             .clip(CircleShape)
-                            .border(2.dp, AntigravityColors.BrandBlue, CircleShape)
+                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
                     )
                     effectiveStatus == ToolExecutionStatus.FAILED -> Icon(
                         Icons.Rounded.Cancel, null, tint = AntigravityColors.DangerRed, modifier = Modifier.size(14.dp)
@@ -1720,7 +1716,7 @@ private fun DesktopToolStepRow(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(AntigravityColors.BrandBlue.copy(alpha = 0.13f))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
                             .heightIn(min = 48.dp).clickable { onOpenSubagent(tool.subagentConversationId, subTitle) }
                             .padding(horizontal = 7.dp, vertical = 2.5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1729,14 +1725,14 @@ private fun DesktopToolStepRow(
                         Icon(
                             Icons.Rounded.AccountTree,
                             contentDescription = null,
-                            tint = AntigravityColors.BrandBlue,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
                             text = subTitle,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = AntigravityColors.BrandBlue,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = 180.dp)
@@ -1957,13 +1953,13 @@ fun DesktopArtifactCard(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(AntigravityColors.BrandBlue.copy(alpha = 0.13f)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = AntigravityColors.BrandBlue,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -1981,10 +1977,10 @@ fun DesktopArtifactCard(
                     text = "待审阅",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AntigravityColors.BrandBlue,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(AntigravityColors.BrandBlue.copy(alpha = 0.14f))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                         .padding(horizontal = 8.dp, vertical = 2.5.dp)
                 )
             } else {
@@ -2042,7 +2038,7 @@ fun ChangedFilesSummaryView(
             Icon(
                 imageVector = Icons.Rounded.Difference,
                 contentDescription = null,
-                tint = AntigravityColors.BrandBlue,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp)
             )
             Text(
@@ -2082,10 +2078,10 @@ fun ChangedFilesSummaryView(
                 text = "审查",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = AntigravityColors.BrandBlue,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(AntigravityColors.BrandBlue.copy(alpha = 0.13f))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
                     .heightIn(min = 48.dp).clickable(onClick = onReviewAll)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )

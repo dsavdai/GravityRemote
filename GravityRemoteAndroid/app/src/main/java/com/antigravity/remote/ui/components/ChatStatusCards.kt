@@ -1,7 +1,5 @@
 package com.antigravity.remote.ui.components
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,11 +11,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -69,8 +66,8 @@ import com.antigravity.remote.model.ToolCallItem
 import com.antigravity.remote.model.ToolExecutionStatus
 import com.antigravity.remote.ui.theme.AntigravityColors
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @Composable
 fun ThinkingStatusCard(
@@ -123,22 +120,22 @@ fun ThinkingStatusCard(
             CircularProgressIndicator(
                 modifier = Modifier.size(13.dp),
                 strokeWidth = 2.dp,
-                color = AntigravityColors.BrandBlue
+                color = MaterialTheme.colorScheme.onPrimaryContainer
             )
         } else {
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = null,
-                tint = AntigravityColors.BrandBlue,
+                tint = tokens.accentText,
                 modifier = Modifier.size(14.dp)
             )
         }
 
         Text(
             text = titleText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
-            color = if (isActive) tokens.primaryText else tokens.secondaryText
+            color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else tokens.secondaryText
         )
     }
 }
@@ -174,7 +171,7 @@ fun CompactionStatusBanner(
             modifier = Modifier
                 .clip(CircleShape)
                 .background(
-                    if (isCompacting) AntigravityColors.BrandBlue.copy(alpha = 0.12f)
+                    if (isCompacting) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                     else AntigravityColors.OnlineGreen.copy(alpha = 0.12f)
                 )
                 .padding(horizontal = 12.dp, vertical = 5.5.dp),
@@ -185,7 +182,7 @@ fun CompactionStatusBanner(
                 CircularProgressIndicator(
                     modifier = Modifier.size(12.dp),
                     strokeWidth = 1.8.dp,
-                    color = AntigravityColors.BrandBlue
+                    color = MaterialTheme.colorScheme.primary
                 )
             } else {
                 Icon(
@@ -199,7 +196,7 @@ fun CompactionStatusBanner(
                 text = title,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isCompacting) AntigravityColors.BrandBlue else AntigravityColors.OnlineGreen
+                color = if (isCompacting) MaterialTheme.colorScheme.primary else AntigravityColors.OnlineGreen
             )
             if (detailText != null) {
                 Text(
@@ -231,7 +228,7 @@ fun ToolCallStatusCard(
     } else tool.status
 
     val statusColor = when (effectiveStatus) {
-        ToolExecutionStatus.RUNNING -> AntigravityColors.BrandBlue
+        ToolExecutionStatus.RUNNING -> MaterialTheme.colorScheme.primary
         ToolExecutionStatus.COMPLETED -> AntigravityColors.OnlineGreen
         ToolExecutionStatus.FAILED, ToolExecutionStatus.REJECTED -> AntigravityColors.DangerRed
         ToolExecutionStatus.AWAITING_APPROVAL -> AntigravityColors.WarningAmber
@@ -275,7 +272,6 @@ fun ToolCallStatusCard(
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -284,7 +280,7 @@ fun ToolCallStatusCard(
             CircularProgressIndicator(
                 modifier = Modifier.size(13.dp),
                 strokeWidth = 2.dp,
-                color = AntigravityColors.BrandBlue
+                color = MaterialTheme.colorScheme.primary
             )
         } else {
             val icon = when (effectiveStatus) {
@@ -468,7 +464,7 @@ fun SlashCommandDeck(
                 Icon(
                     imageVector = slashIcon(item.iconKey),
                     contentDescription = null,
-                    tint = AntigravityColors.BrandBlue,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(15.dp)
                 )
                 Column {

@@ -1,16 +1,11 @@
 package com.antigravity.remote.ui.screens
 
-import androidx.compose.material3.MaterialTheme
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,9 +14,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -33,7 +30,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -60,6 +56,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -106,9 +103,10 @@ import com.antigravity.remote.ui.markdown.MarkdownRenderView
 import com.antigravity.remote.ui.theme.AmbientCanvasBackground
 import com.antigravity.remote.ui.theme.AntigravityAppIconBadge
 import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-import com.antigravity.remote.ui.theme.SemanticBlue
 import com.antigravity.remote.ui.theme.SemanticAmber
+import com.antigravity.remote.ui.theme.SemanticBlue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -508,7 +506,7 @@ fun NativeChatScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        LivePulseDot(color = AntigravityColors.BrandBlue, size = 8.dp)
+                                        LivePulseDot(color = MaterialTheme.colorScheme.primary, size = 8.dp)
                                         Text(
                                             text = "正在同步对话记录…",
                                             fontSize = 13.5.sp,
@@ -589,7 +587,7 @@ fun NativeChatScreen(
                                             Icon(
                                                 imageVector = if (liveConversation.isGlobalProject) Icons.Rounded.Public else Icons.Rounded.Folder,
                                                 contentDescription = null,
-                                                tint = AntigravityColors.BrandBlue,
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
@@ -668,7 +666,7 @@ fun NativeChatScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.padding(vertical = 4.dp)
                                 ) {
-                                    LivePulseDot(color = AntigravityColors.BrandBlue, size = 6.5.dp)
+                                    LivePulseDot(color = MaterialTheme.colorScheme.primary, size = 6.5.dp)
                                     Text(
                                         text = "正在处理中…",
                                         fontSize = 13.5.sp,
@@ -698,7 +696,6 @@ fun NativeChatScreen(
                                 .shadow(6.dp, CircleShape)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.secondaryContainer)
-
                                 .clickable { pendingScrollNonce += 1 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -968,7 +965,7 @@ private fun ArtifactViewerSheet(
                             .height(180.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = AntigravityColors.BrandBlue)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
 

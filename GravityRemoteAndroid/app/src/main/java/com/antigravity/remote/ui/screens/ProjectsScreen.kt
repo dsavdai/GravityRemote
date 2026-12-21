@@ -1,16 +1,5 @@
 package com.antigravity.remote.ui.screens
 
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.MaterialTheme
-import com.antigravity.remote.ui.theme.groupedShape
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,17 +10,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +63,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -90,7 +86,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -113,10 +108,11 @@ import com.antigravity.remote.ui.markdown.FileTypeMicroIcon
 import com.antigravity.remote.ui.theme.AmbientCanvasBackground
 import com.antigravity.remote.ui.theme.AntigravityColors
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
+import com.antigravity.remote.ui.theme.groupedShape
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /**
  * 「项目」一等公民主页面（列表 + 详情 + 新建/编辑 + Mac 远程目录浏览器 + 代码文件树浏览）
@@ -313,7 +309,7 @@ fun ProjectsScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.secondaryText,
-                                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                                .padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
                             )
                         }
                         itemsIndexed(filteredUserProjects, key = { _, project -> project.id }) { index, proj ->
@@ -359,7 +355,7 @@ fun ProjectsScreen(
                                     Button(
                                         onClick = { showCreateSheet = true },
                                         shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(containerColor = AntigravityColors.BrandBlue)
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                     ) {
                                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -376,7 +372,7 @@ fun ProjectsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable {
+                                .heightIn(min = 48.dp).clickable {
                                     showSidecars = !showSidecars
                                     if (showSidecars && sidecarProjects.isEmpty()) {
                                         scope.launch {
@@ -487,7 +483,6 @@ private fun ProjectSummaryCard(
             .fillMaxWidth()
             .clip(shape)
             .background(if (onEdit == null) MaterialTheme.colorScheme.surfaceContainer else tokens.cardSurface)
-
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -623,7 +618,7 @@ private fun ProjectSummaryCard(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(AntigravityColors.BrandBlue.copy(alpha = 0.11f))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.11f))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -631,7 +626,7 @@ private fun ProjectSummaryCard(
                     Icon(
                         imageVector = Icons.Rounded.AccountTree,
                         contentDescription = null,
-                        tint = AntigravityColors.BrandBlue,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(11.dp)
                     )
                     Text(
@@ -639,7 +634,7 @@ private fun ProjectSummaryCard(
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
-                        color = AntigravityColors.BrandBlue,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1
                     )
                 }
@@ -764,7 +759,7 @@ fun ProjectDetailScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Folder,
                                             contentDescription = null,
-                                            tint = if (folder.exists) AntigravityColors.BrandBlue else AntigravityColors.WarningAmber,
+                                            tint = if (folder.exists) MaterialTheme.colorScheme.primary else AntigravityColors.WarningAmber,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
@@ -816,8 +811,8 @@ fun ProjectDetailScreen(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(if (showArchived) tokens.accentSubtleBg else tokens.subtleFill)
-                                    .clickable { showArchived = !showArchived }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .heightIn(min = 48.dp).clickable { showArchived = !showArchived }
+                                    .padding(horizontal = 8.dp, vertical = 14.dp)
                             )
                         }
                     }
@@ -923,7 +918,6 @@ fun ProjectDetailScreen(
                             .fillMaxWidth()
                             .clip(cardShape)
                             .background(tokens.cardSurface)
-
                             .clickable { onOpenConversation(conv) }
                     ) {
                         ConversationRow(
@@ -1215,7 +1209,7 @@ fun RemoteDirectoryPickerSheet(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding).consumeWindowInsets(innerPadding)
             ) {
                 // 快捷根目录条
                 browseState?.quickRoots?.takeIf { it.isNotEmpty() }?.let { roots ->
@@ -1232,12 +1226,12 @@ fun RemoteDirectoryPickerSheet(
                                 text = root.label,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) AntigravityColors.BrandBlue else tokens.primaryText,
+                                color = if (selected) MaterialTheme.colorScheme.primary else tokens.primaryText,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(if (selected) AntigravityColors.BrandBlue.copy(alpha = 0.14f) else tokens.subtleFill)
-                                    .clickable { loadDir(root.path) }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else tokens.subtleFill)
+                                    .heightIn(min = 48.dp).clickable { loadDir(root.path) }
+                                    .padding(horizontal = 12.dp, vertical = 14.dp)
                             )
                         }
                     }
@@ -1254,7 +1248,7 @@ fun RemoteDirectoryPickerSheet(
 
                 when {
                     loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = AntigravityColors.BrandBlue)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
 
                     errorMsg != null -> Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -1273,7 +1267,7 @@ fun RemoteDirectoryPickerSheet(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { loadDir(entry.path) }
+                                            .heightIn(min = 48.dp).clickable { loadDir(entry.path) }
                                             .padding(horizontal = 16.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1281,7 +1275,7 @@ fun RemoteDirectoryPickerSheet(
                                         Icon(
                                             imageVector = Icons.Rounded.Folder,
                                             contentDescription = null,
-                                            tint = AntigravityColors.BrandBlue,
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
@@ -1428,7 +1422,7 @@ fun ProjectFileBrowserSheet(
                             Icon(
                                 imageVector = if (showHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                                 contentDescription = "显示隐藏文件",
-                                tint = if (showHidden) AntigravityColors.BrandBlue else tokens.secondaryText
+                                tint = if (showHidden) MaterialTheme.colorScheme.primary else tokens.secondaryText
                             )
                         }
                     },
@@ -1439,7 +1433,7 @@ fun ProjectFileBrowserSheet(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding).consumeWindowInsets(innerPadding)
             ) {
                 PathBreadcrumbBar(
                     fullPath = browseState?.currentPath ?: currentPath,
@@ -1451,7 +1445,7 @@ fun ProjectFileBrowserSheet(
 
                 when {
                     loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = AntigravityColors.BrandBlue)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
 
                     errorMsg != null -> Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -1465,7 +1459,7 @@ fun ProjectFileBrowserSheet(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .heightIn(min = 48.dp).clickable {
                                             if (entry.isDir) {
                                                 load(entry.path, showHidden)
                                             } else {
@@ -1486,7 +1480,7 @@ fun ProjectFileBrowserSheet(
                                         Icon(
                                             imageVector = Icons.Rounded.Folder,
                                             contentDescription = null,
-                                            tint = AntigravityColors.BrandBlue,
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(19.dp)
                                         )
                                     } else {

@@ -1,9 +1,5 @@
 package com.antigravity.remote.ui.screens
 
-import com.antigravity.remote.ui.theme.groupedShape
-import androidx.compose.runtime.key
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,21 +7,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -33,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,15 +40,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antigravity.remote.island.IslandContent
 import com.antigravity.remote.model.ConversationAnnotations
 import com.antigravity.remote.model.ConversationRunState
 import com.antigravity.remote.model.ConversationState
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.state.AppState
-import com.antigravity.remote.island.IslandContent
 import com.antigravity.remote.ui.components.WeChatStyleConversationRow
 import com.antigravity.remote.ui.theme.AmbientCanvasBackground
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
+import com.antigravity.remote.ui.theme.groupedShape
 import kotlinx.coroutines.launch
 
 /**
@@ -117,7 +114,7 @@ fun RunningConversationsScreen(
                         title = {
                             Text(
                                 text = "动态与提醒",
-                                fontSize = 17.sp,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.primaryText
                             )
@@ -131,9 +128,9 @@ fun RunningConversationsScreen(
                                 )
                             }
                         },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = tokens.cardSurface)
                     )
-                    HorizontalDivider(thickness = 0.6.dp, color = tokens.cardBorder)
+
                 }
             }
         ) { padding ->
@@ -148,7 +145,7 @@ fun RunningConversationsScreen(
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    .padding(padding).consumeWindowInsets(padding)
             ) {
                 if (appState.island.testing) {
                     Column(
@@ -192,8 +189,7 @@ fun RunningConversationsScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
+                            .fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {

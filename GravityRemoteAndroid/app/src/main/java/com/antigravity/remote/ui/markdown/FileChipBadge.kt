@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Description
@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -258,16 +259,16 @@ fun FileChipBadge(
     onClick: (() -> Unit)? = null
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(6.dp)
-    val bg = if (tokens.isDark) Color.White.copy(alpha = 0.065f) else Color(0xFF0F172A).copy(alpha = 0.045f)
-    val border = if (tokens.isDark) Color.White.copy(alpha = 0.11f) else Color(0xFF0F172A).copy(alpha = 0.10f)
+    val shape = MaterialTheme.shapes.medium
+    val bg = tokens.subtleFill
+    val border = tokens.cardBorder
 
     Row(
         modifier = modifier
             .clip(shape)
             .background(bg)
             .border(0.7.dp, border, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onClick) else Modifier)
             .padding(
                 horizontal = if (compact) 6.dp else 7.dp,
                 vertical = if (compact) 2.5.dp else 3.5.dp

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -142,7 +143,7 @@ fun NewChatScreen(
                 TopAppBar(
                     title = {
                         Column(
-                            modifier = Modifier.clickable { showProjectPicker = true }
+                            modifier = Modifier.heightIn(min = 48.dp).clickable { showProjectPicker = true }
                         ) {
                             Text(
                                 text = "新对话",
@@ -223,7 +224,7 @@ fun NewChatScreen(
                                 .clip(CircleShape)
                                 .background(tokens.cardSurface)
                                 .border(0.7.dp, tokens.cardBorder, CircleShape)
-                                .clickable { showProjectPicker = true }
+                                .heightIn(min = 48.dp).clickable { showProjectPicker = true }
                                 .padding(horizontal = 13.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)

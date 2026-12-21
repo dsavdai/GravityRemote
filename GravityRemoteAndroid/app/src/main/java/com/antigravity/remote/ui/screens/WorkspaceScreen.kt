@@ -1,31 +1,17 @@
 package com.antigravity.remote.ui.screens
 
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,12 +21,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -49,12 +36,16 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoGraph
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
@@ -69,6 +60,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -79,6 +71,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,6 +85,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,16 +106,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.ConnectionHealth
-import com.antigravity.remote.model.OrchestratorPlannerModel
 import com.antigravity.remote.model.PendingComposerAttachment
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.model.StudioColorPalette
@@ -132,11 +126,6 @@ import com.antigravity.remote.model.StudioOverview
 import com.antigravity.remote.model.StudioQuotaGroup
 import com.antigravity.remote.model.StudioTab
 import com.antigravity.remote.model.StudioTimeRange
-import com.antigravity.remote.model.ThinkingEffortLevel
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Public
 import com.antigravity.remote.model.TokenNumberFormatter
 import com.antigravity.remote.state.AppState
 import com.antigravity.remote.ui.components.LivePulseDot
@@ -145,15 +134,16 @@ import com.antigravity.remote.ui.components.WorkspaceHeaderBar
 import com.antigravity.remote.ui.components.dismissKeyboardOnScrollOrBlankTap
 import com.antigravity.remote.ui.theme.AmbientCanvasBackground
 import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
-import com.antigravity.remote.ui.theme.SemanticBlue
 import com.antigravity.remote.ui.theme.SemanticAmber
+import com.antigravity.remote.ui.theme.SemanticBlue
 import com.antigravity.remote.ui.theme.SemanticGreen
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 首页工作台：Antigravity Studio 实时数据看台 + 底部极简快捷对话输入岛
@@ -186,7 +176,7 @@ fun WorkspaceScreen(
     }
     val headerScrimAlpha by animateFloatAsState(
         targetValue = headerScrimTarget,
-        animationSpec = tween(durationMillis = 120),
+        animationSpec = ExpressiveMotion.effects(),
         label = "workspace_header_scrim"
     )
 
@@ -344,7 +334,7 @@ fun WorkspaceScreen(
             // 顶部滚动渐变雾面遮罩（最顶部时隐去，向下滑动后自动保护 Antigravity 品牌标识不被内容透出遮挡）
             if (headerScrimAlpha > 0.005f) {
                 val topMaskColor = tokens.canvasBackground
-                val topGlowTint = if (tokens.isDark) Color(0xFF141417) else Color(0xFFF3F5FA)
+                val topGlowTint = MaterialTheme.colorScheme.surface
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -493,7 +483,6 @@ private fun HostStatusCard(
             .fillMaxWidth()
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -684,7 +673,6 @@ private fun StudioControlBar(appState: AppState) {
                 .height(56.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-
                 .padding(4.dp)
         ) {
             val slotW = maxWidth / tabs.size
@@ -904,7 +892,6 @@ private fun StudioOverviewSection(
                     .fillMaxWidth()
                     .clip(shape)
                     .background(tokens.cardSurface)
-
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -942,7 +929,6 @@ private fun QuotaQuickStrip(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
             .clickable(onClick = onTap)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1065,9 +1051,13 @@ private fun ActivityHeatmapCard(
     val haptic = LocalHapticFeedback.current
     val columns = remember(overview.heatCells) { overview.heatCells.chunked(7) }
     val listState = rememberLazyListState()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val heatScale = with(MaterialTheme.colorScheme) {
+        List(6) { level -> androidx.compose.ui.graphics.lerp(surfaceContainerHighest, primary, level / 5f) }
+    }
 
-    LaunchedEffect(columns.size) {
-        if (columns.isNotEmpty()) {
+    LaunchedEffect(columns.size, expanded) {
+        if (expanded && columns.isNotEmpty()) {
             listState.scrollToItem(columns.lastIndex)
         }
     }
@@ -1078,9 +1068,8 @@ private fun ActivityHeatmapCard(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -1091,7 +1080,7 @@ private fun ActivityHeatmapCard(
             )
             Text(
                 text = "近 26 周活动热力图",
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = tokens.primaryText,
                 modifier = Modifier.padding(start = 6.dp)
@@ -1115,7 +1104,7 @@ private fun ActivityHeatmapCard(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(heatColor(lv, tokens.isDark))
+                                .background(heatScale[lv])
                         )
                     }
                     Text("多", fontSize = 10.sp, color = tokens.tertiaryText)
@@ -1123,47 +1112,65 @@ private fun ActivityHeatmapCard(
             }
         }
 
-        LazyRow(
-            state = listState,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            contentPadding = PaddingValues(vertical = 2.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                .clickable(role = Role.Button) { expanded = !expanded }
         ) {
-            itemsIndexed(columns) { _, colCells ->
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    colCells.forEach { cell ->
-                        val isChosen = selectedCell?.date == cell.date
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .selectable(selected = isChosen, role = Role.RadioButton) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectCell(if (isChosen) null else cell)
-                                }
-                                .semantics { contentDescription = "${cell.date}?${cell.tokens} tokens" }
-                                .padding(2.dp)
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(heatColor(cell.level, tokens.isDark))
-                                .then(
-                                    if (isChosen) {
-                                        Modifier.border(2.dp, tokens.primaryText, MaterialTheme.shapes.medium)
-                                    } else Modifier
-                                )
-
+            Canvas(Modifier.fillMaxWidth().height(84.dp)) {
+                val pitchX = size.width / columns.size.coerceAtLeast(1)
+                val pitchY = size.height / 7
+                columns.forEachIndexed { x, week ->
+                    week.forEachIndexed { y, cell ->
+                        drawRoundRect(
+                            color = heatScale[cell.level.coerceIn(0, 5)],
+                            topLeft = androidx.compose.ui.geometry.Offset(x * pitchX, y * pitchY),
+                            size = androidx.compose.ui.geometry.Size(pitchX * 0.84f, pitchY * 0.84f),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
                         )
+                    }
+                }
+            }
+            Text(
+                if (expanded) "收起每日用量" else "查看每日用量",
+                style = MaterialTheme.typography.labelLarge,
+                color = tokens.accentText,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            LazyRow(
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                contentPadding = PaddingValues(vertical = 2.dp)
+            ) {
+                itemsIndexed(columns) { _, colCells ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        colCells.forEach { cell ->
+                            val isChosen = selectedCell?.date == cell.date
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .selectable(selected = isChosen, role = Role.RadioButton) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelectCell(if (isChosen) null else cell)
+                                    }
+                                    .semantics { contentDescription = "${cell.date}，${cell.tokens} tokens" }
+                                    .padding(2.dp)
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .background(heatScale[cell.level.coerceIn(0, 5)])
+                                    .then(
+                                        if (isChosen) {
+                                            Modifier.border(2.dp, tokens.primaryText, MaterialTheme.shapes.medium)
+                                        } else Modifier
+                                    )
+
+                            )
+                        }
                     }
                 }
             }
         }
     }
-}
-
-private fun heatColor(level: Int, isDark: Boolean): Color = when (level) {
-    0 -> if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
-    1 -> AntigravityColors.BrandBlue.copy(alpha = 0.22f)
-    2 -> AntigravityColors.BrandBlue.copy(alpha = 0.40f)
-    3 -> AntigravityColors.BrandBlue.copy(alpha = 0.60f)
-    4 -> AntigravityColors.BrandBlue.copy(alpha = 0.80f)
-    else -> AntigravityColors.BrandBlue
 }
 
 @Composable
@@ -1265,7 +1272,6 @@ private fun KpiCard(
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -1357,7 +1363,6 @@ private fun DailyModelStackedChart(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1500,7 +1505,6 @@ private fun ModelBreakdownCard(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1634,7 +1638,7 @@ private fun ModelBreakdownCard(
                     text = if (expanded) "收起" else "展开其余 ${models.size - cap} 个模型",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = AntigravityColors.BrandBlue
+                    color = tokens.accentText
                 )
             }
         }
@@ -1690,7 +1694,7 @@ private fun StudioQuotasSection(appState: AppState) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(12.dp),
                         strokeWidth = 1.8.dp,
-                        color = AntigravityColors.BrandBlue
+                        color = tokens.accentText
                     )
                 } else {
                     Icon(
@@ -1716,7 +1720,6 @@ private fun StudioQuotasSection(appState: AppState) {
                     .fillMaxWidth()
                     .clip(shape)
                     .background(tokens.cardSurface)
-
                     .padding(horizontal = 18.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1762,7 +1765,6 @@ private fun QuotaPoolCard(grp: StudioQuotaGroup, nowMs: Long, showPaceBadges: Bo
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1865,7 +1867,6 @@ private fun EmptyStudioPlaceholder(isLoading: Boolean) {
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-
             .padding(horizontal = 20.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1906,7 +1907,7 @@ private fun ConnectionSwitcherSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1937,7 +1938,7 @@ private fun ConnectionSwitcherSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onAddHost() }
+                            .heightIn(min = 48.dp).clickable { onAddHost() }
                             .padding(horizontal = 14.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1953,7 +1954,7 @@ private fun ConnectionSwitcherSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .heightIn(min = 48.dp).clickable {
                                 appState.selectHost(host)
                                 onDismiss()
                             }
@@ -1984,7 +1985,7 @@ private fun ConnectionSwitcherSheet(
                             )
                         }
                         TextButton(onClick = { onEditHost(host) }) {
-                            Text("编辑", fontSize = 12.5.sp, color = AntigravityColors.BrandBlue)
+                            Text("编辑", fontSize = 12.5.sp, color = tokens.accentText)
                         }
                     }
                     if (idx < appState.hosts.lastIndex) {
@@ -2050,7 +2051,7 @@ internal fun QuickProjectPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -2085,7 +2086,7 @@ internal fun QuickProjectPickerSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelectProject(null) }
+                        .heightIn(min = 48.dp).clickable { onSelectProject(null) }
                         .padding(horizontal = 14.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2120,7 +2121,7 @@ internal fun QuickProjectPickerSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelectProject(proj.id) }
+                            .heightIn(min = 48.dp).clickable { onSelectProject(proj.id) }
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)

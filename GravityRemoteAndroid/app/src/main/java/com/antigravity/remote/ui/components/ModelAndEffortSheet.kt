@@ -1,16 +1,8 @@
 package com.antigravity.remote.ui.components
 
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.MaterialTheme
-import com.antigravity.remote.ui.theme.ExpressiveMotion
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,23 +10,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,13 +43,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.OrchestratorPlannerModel
 import com.antigravity.remote.model.ThinkingEffortLevel
-import com.antigravity.remote.ui.theme.AntigravityColors
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 import com.antigravity.remote.ui.theme.OfficialModelLogo
 
@@ -141,7 +135,6 @@ fun ModelAndEffortSheet(
                             .fillMaxWidth()
                             .clip(controlShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -149,7 +142,7 @@ fun ModelAndEffortSheet(
                             Icon(
                                 imageVector = Icons.Rounded.Hub,
                                 contentDescription = null,
-                                tint = AntigravityColors.BrandBlue,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
@@ -164,7 +157,7 @@ fun ModelAndEffortSheet(
                                 text = selectedOrchestratorPlanner.title,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AntigravityColors.BrandBlue
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
 
@@ -191,7 +184,7 @@ fun ModelAndEffortSheet(
                                 text = selectedOrchestratorPlanner.clampedEffort(selectedEffort).fullTitle,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AntigravityColors.BrandBlue
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
 
@@ -207,7 +200,6 @@ fun ModelAndEffortSheet(
                             .fillMaxWidth()
                             .clip(controlShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -223,7 +215,7 @@ fun ModelAndEffortSheet(
                                 text = selectedModel.clampedEffort(selectedEffort).fullTitle,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AntigravityColors.BrandBlue
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
 
@@ -239,7 +231,6 @@ fun ModelAndEffortSheet(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -260,7 +251,6 @@ fun ModelAndEffortSheet(
                         .fillMaxWidth()
                         .clip(listShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-
                 ) {
                     ExpandableFamilySection(
                         family = AntigravityModel.ModelFamily.GEMINI,
@@ -406,11 +396,11 @@ private fun ExpandableFamilySection(
                                 text = "${selectedOrchestratorPlanner.shortTitle} · ${selectedOrchestratorPlanner.clampedEffort(selectedEffort).shortTitle}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AntigravityColors.BrandBlue,
+                                color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .padding(start = 8.dp)
                                     .clip(CircleShape)
-                                    .background(AntigravityColors.BrandBlue.copy(alpha = 0.12f))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                                     .padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -419,7 +409,7 @@ private fun ExpandableFamilySection(
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = "已选中",
-                                tint = AntigravityColors.BrandBlue,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(17.dp)
                             )
                         }

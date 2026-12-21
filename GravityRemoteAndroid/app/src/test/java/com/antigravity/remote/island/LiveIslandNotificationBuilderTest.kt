@@ -13,6 +13,8 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class LiveIslandNotificationBuilderTest {
+    // The platform exposes custom RemoteViews only through these legacy fields.
+    @Suppress("DEPRECATION")
     @Test @Config(sdk = [36])
     fun activeTasksPreferProgressStyleAndRequestPromotion() {
         val context = RuntimeEnvironment.getApplication()

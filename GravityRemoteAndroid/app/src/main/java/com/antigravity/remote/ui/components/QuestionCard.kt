@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -58,7 +59,7 @@ internal fun QuestionCard(tool: ToolCallItem, onSubmit: QuestionAction?) {
             ) {
                 if (ask.submitting) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 else Icon(
-                    if (ask.status == "answered") Icons.Rounded.CheckCircle else Icons.Rounded.HelpOutline,
+                    if (ask.status == "answered") Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.HelpOutline,
                     contentDescription = null, tint = colors.primary
                 )
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

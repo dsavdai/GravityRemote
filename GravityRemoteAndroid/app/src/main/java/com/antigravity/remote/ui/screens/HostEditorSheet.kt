@@ -55,7 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -468,11 +468,11 @@ private fun HostManualFormContent(
     onRunTest: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     var pasteFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     fun applyClipboardPairingCode() {
-        val raw = clipboard.getText()?.text?.trim().orEmpty()
+        val raw = clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
         if (raw.isEmpty()) {
             pasteFeedback = false to "剪贴板为空，请先在电脑端控制台复制配对码。"
             return

@@ -579,6 +579,7 @@ fun MorphingComposerBar(
                 if (showContextButton) {
                     Row(
                         modifier = Modifier
+                            .widthIn(min = 64.dp)
                             .heightIn(min = toolbarButtonHeight)
                             .clip(toolbarButtonShape)
                             .background(tokens.subtleFill)
@@ -588,7 +589,7 @@ fun MorphingComposerBar(
                             }
                             .padding(horizontal = toolbarHorizontalPadding),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(toolbarItemSpacing)
+                        horizontalArrangement = Arrangement.spacedBy(toolbarItemSpacing, Alignment.CenterHorizontally)
                     ) {
                         if (contextBadgeFraction != null) {
                             val trackColor = tokens.primaryText.copy(alpha = 0.14f)

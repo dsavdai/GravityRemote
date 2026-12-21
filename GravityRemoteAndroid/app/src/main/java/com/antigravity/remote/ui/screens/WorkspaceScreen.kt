@@ -1,5 +1,7 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import com.antigravity.remote.ui.components.ExpressiveMenuDivider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -48,7 +50,6 @@ import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Folder
@@ -247,8 +248,17 @@ fun WorkspaceScreen(
         AmbientCanvasBackground()
 
         Box(modifier = Modifier.fillMaxSize()) {
+            val pullState = rememberPullToRefreshState()
             PullToRefreshBox(
+                state = pullState,
                 isRefreshing = isPullRefreshing,
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = pullState,
+                        isRefreshing = isPullRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                    )
+                },
                 onRefresh = {
                     scope.launch {
                         isPullRefreshing = true
@@ -256,8 +266,7 @@ fun WorkspaceScreen(
                         isPullRefreshing = false
                     }
                 },
-                modifier = Modifier
-                    .fillMaxSize()
+                modifier = Modifier.fillMaxSize()
             ) {
                 // 向下滚动时仅对滚入顶栏区的内容做柔和顶部渐隐，在最顶部时保持完全通透不变
                 Box(
@@ -2063,80 +2072,40 @@ internal fun QuickProjectPickerSheet(
                     .clip(cardShape)
                     .background(tokens.cardSurface)
                     .border(0.7.dp, tokens.cardBorder, cardShape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 6.dp)
             ) {
-                val isGlobalSelected = selectedProjectId.isNullOrBlank() || selectedProjectId == RemoteConversation.GLOBAL_PROJECT_ID
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp).clickable { onSelectProject(null) }
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Public,
-                        contentDescription = null,
-                        tint = if (isGlobalSelected) tokens.accentText else tokens.secondaryText,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "全局工作区",
-                            fontSize = 14.5.sp,
-                            fontWeight = if (isGlobalSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = tokens.primaryText
-                        )
-                        Text(
-                            text = "不绑定特定本地目录",
-                            fontSize = 11.5.sp,
-                            color = tokens.tertiaryText
-                        )
-                    }
-                    if (isGlobalSelected) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = tokens.accentText, modifier = Modifier.size(18.dp))
-                    }
-                }
-
-                appState.userProjects.forEach { proj ->
-                    HorizontalDivider(color = tokens.cardBorder)
-                    val selected = selectedProjectId == proj.id
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp).clickable { onSelectProject(proj.id) }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Folder,
-                            contentDescription = null,
-                            tint = if (selected) tokens.accentText else tokens.secondaryText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = proj.name,
-                                fontSize = 14.5.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = tokens.primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (proj.primaryDisplayPath.isNotBlank()) {
-                                Text(
-                                    text = proj.primaryDisplayPath,
-                                    fontSize = 11.5.sp,
-                                    color = tokens.tertiaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                ExpressiveMenuItem(
+                    selected = selectedProjectId.isNullOrBlank() || selectedProjectId == RemoteConversation.GLOBAL_PROJECT_ID,
+                    leadingIcon = { Icon(Icons.Rounded.Public, contentDescription = null) },
+                    text = {
+                        Column {
+                            Text("全局工作区")
+                            Text("不绑定特定本地目录", fontSize = 11.5.sp)
+                        }
+                    },
+                    onClick = { onSelectProject(null) }
+                )
+                if (appState.userProjects.isNotEmpty()) ExpressiveMenuDivider()
+                appState.userProjects.forEach { project ->
+                    ExpressiveMenuItem(
+                        selected = selectedProjectId == project.id,
+                        leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+                        text = {
+                            Column {
+                                Text(project.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (project.primaryDisplayPath.isNotBlank()) {
+                                    Text(
+                                        project.primaryDisplayPath,
+                                        fontSize = 11.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                        }
-                        if (selected) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = tokens.accentText, modifier = Modifier.size(18.dp))
-                        }
-                    }
+                        },
+                        onClick = { onSelectProject(project.id) }
+                    )
                 }
             }
         }

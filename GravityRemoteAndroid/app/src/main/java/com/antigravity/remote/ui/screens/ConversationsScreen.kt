@@ -53,7 +53,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.ListAlt
+import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Star
@@ -1216,7 +1216,7 @@ private fun ProjectWorkspaceTreeCard(
                 ) {
                     ExpressiveMenuItem(
                         text = { Text("项目详情与全部会话") },
-                        leadingIcon = { Icon(Icons.Rounded.ListAlt, null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ListAlt, null) },
                         onClick = {
                             showProjectMenu = false
                             onOpenProjectDetail()
@@ -1523,27 +1523,24 @@ internal fun SwipeableConversationItem(
     val anchor = remember(conv.id) { MenuPressAnchor() }
     val rowKey = ConversationMenuKey(section, conv.id)
     val latestConv by rememberUpdatedState(conv)
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    val cur = latestConv
-                    scope.launch { appState.updateConversationAnnotations(cur.id, pinned = !cur.isPinned) }
-                    false
-                }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    val cur = latestConv
-                    scope.launch { appState.updateConversationAnnotations(cur.id, archived = !cur.isArchived) }
-                    false
-                }
-                SwipeToDismissBoxValue.Settled -> false
-            }
-        }
-    )
+    val dismissState = rememberSwipeToDismissBoxState()
 
     Box {
         SwipeToDismissBox(
             state = dismissState,
+            onDismiss = { direction ->
+                val current = latestConv
+                scope.launch { dismissState.reset() }
+                scope.launch {
+                    when (direction) {
+                        SwipeToDismissBoxValue.StartToEnd ->
+                            appState.updateConversationAnnotations(current.id, pinned = !current.isPinned)
+                        SwipeToDismissBoxValue.EndToStart ->
+                            appState.updateConversationAnnotations(current.id, archived = !current.isArchived)
+                        SwipeToDismissBoxValue.Settled -> Unit
+                    }
+                }
+            },
             backgroundContent = {
                 val dir = dismissState.dismissDirection
                 val bgColor by animateColorAsState(

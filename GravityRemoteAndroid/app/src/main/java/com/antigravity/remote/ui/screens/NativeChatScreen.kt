@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.screens
 
+import android.content.ClipData
 import com.antigravity.remote.ui.components.ExpressiveMenuDivider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -80,8 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -894,7 +894,7 @@ private fun ArtifactViewerSheet(
     onDismiss: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var loadedContent by remember(artifact.id) { mutableStateOf(artifact.content) }
     var loading by remember(artifact.id) {
@@ -944,7 +944,7 @@ private fun ArtifactViewerSheet(
                 if (loadedContent.isNotBlank()) {
                     IconButton(
                         onClick = {
-                            clipboard.setText(AnnotatedString(loadedContent))
+                            clipboard.setPrimaryClip(ClipData.newPlainText(null, loadedContent))
                             appState.showBanner("已复制产物内容")
                         }
                     ) {

@@ -1,5 +1,7 @@
 package com.antigravity.remote.ui.markdown
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import android.content.ClipData
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,7 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
@@ -538,7 +540,7 @@ private fun MarkdownCodeBlockView(
     isStreaming: Boolean = false
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
     var softWrap by remember { mutableStateOf(false) }
@@ -626,7 +628,7 @@ private fun MarkdownCodeBlockView(
                 modifier = Modifier
                     .heightIn(min = 48.dp).clip(CircleShape)
                     .clickable {
-                        clipboard.setText(AnnotatedString(code))
+                        clipboard.setPrimaryClip(ClipData.newPlainText(null, code))
                         copied = true
                         scope.launch {
                             delay(1600L)
@@ -726,7 +728,7 @@ private fun CodeBlockFullScreenDialog(
     onDismiss: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
 
@@ -754,7 +756,7 @@ private fun CodeBlockFullScreenDialog(
                     actions = {
                         IconButton(
                             onClick = {
-                                clipboard.setText(AnnotatedString(code))
+                                clipboard.setPrimaryClip(ClipData.newPlainText(null, code))
                                 copied = true
                                 scope.launch {
                                     delay(1600L)
@@ -780,7 +782,7 @@ private fun CodeBlockFullScreenDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
+                        .padding(innerPadding).consumeWindowInsets(innerPadding)
                         .verticalScroll(rememberScrollState())
                         .horizontalScroll(rememberScrollState())
                         .padding(vertical = 12.dp, horizontal = 12.dp)

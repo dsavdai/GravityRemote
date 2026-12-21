@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.components
 
+import android.content.ClipData
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -96,12 +97,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -286,7 +286,7 @@ fun DesktopUserMessageRow(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     var showMenu by remember { mutableStateOf(false) }
 
     val imageMedia = remember(message.media) { message.media.filter { it.isImage } }
@@ -447,7 +447,7 @@ fun DesktopUserMessageRow(
                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                             onClick = {
                                 showMenu = false
-                                clipboard.setText(AnnotatedString(message.content))
+                                clipboard.setPrimaryClip(ClipData.newPlainText(null, message.content))
                             }
                         )
                         if (message.deliveryStatus == MessageDeliveryStatus.FAILED && onRetry != null) {
@@ -1618,7 +1618,7 @@ private fun DesktopToolStepRow(
     onOpenSubagent: (String, String) -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     val scope = rememberCoroutineScope()
     var detailExpanded by remember(tool.id) { mutableStateOf(false) }
     var copiedArgs by remember { mutableStateOf(false) }
@@ -1894,7 +1894,7 @@ private fun DesktopToolStepRow(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable {
-                                    clipboard.setText(AnnotatedString(tool.arguments))
+                                    clipboard.setPrimaryClip(ClipData.newPlainText(null, tool.arguments))
                                     copiedArgs = true
                                     scope.launch {
                                         delay(1500L)
@@ -2166,7 +2166,7 @@ private fun DesktopAssistantToolbar(
     modelLabel: String?
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -2190,7 +2190,7 @@ private fun DesktopAssistantToolbar(
             modifier = Modifier
                 .size(48.dp)
                 .clickable {
-                    clipboard.setText(AnnotatedString(copyText))
+                    clipboard.setPrimaryClip(ClipData.newPlainText(null, copyText))
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     copied = true
                     scope.launch {

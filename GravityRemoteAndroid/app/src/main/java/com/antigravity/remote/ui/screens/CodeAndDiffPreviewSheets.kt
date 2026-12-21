@@ -1,5 +1,7 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import android.content.ClipData
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -73,7 +75,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -139,7 +141,7 @@ fun FilePreviewSheet(
     onDismiss: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current.nativeClipboard
     var preview by remember(target.id) { mutableStateOf<FilePreviewResponse?>(null) }
     var errorMsg by remember(target.id) { mutableStateOf<String?>(null) }
     var loading by remember(target.id) { mutableStateOf(true) }
@@ -239,7 +241,7 @@ fun FilePreviewSheet(
                                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                                             onClick = {
                                                 showOverflowMenu = false
-                                                clipboard.setText(AnnotatedString(preview!!.content))
+                                                clipboard.setPrimaryClip(ClipData.newPlainText(null, preview!!.content))
                                                 appState.showBanner("已复制文件内容")
                                             }
                                         )
@@ -250,7 +252,7 @@ fun FilePreviewSheet(
                                             leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
                                             onClick = {
                                                 showOverflowMenu = false
-                                                clipboard.setText(AnnotatedString(preview!!.path))
+                                                clipboard.setPrimaryClip(ClipData.newPlainText(null, preview!!.path))
                                                 appState.showBanner("已复制文件路径")
                                             }
                                         )
@@ -269,7 +271,7 @@ fun FilePreviewSheet(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding).consumeWindowInsets(innerPadding)
             ) {
                 when {
                     loading -> {
@@ -636,7 +638,7 @@ fun DiffReviewSheet(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding).consumeWindowInsets(innerPadding)
             ) {
                 // 多文件切换胶囊条
                 if (request is DiffReviewRequest.Turn && request.summary.files.size > 1) {
@@ -1100,7 +1102,7 @@ fun SubagentSessionSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
+                            .padding(innerPadding).consumeWindowInsets(innerPadding),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = AntigravityColors.BrandBlue)
@@ -1111,7 +1113,7 @@ fun SubagentSessionSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding)
+                            .padding(innerPadding).consumeWindowInsets(innerPadding)
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1123,7 +1125,7 @@ fun SubagentSessionSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
+                            .padding(innerPadding).consumeWindowInsets(innerPadding),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("该子代理暂无可展示消息", fontSize = 14.sp, color = tokens.secondaryText)
@@ -1134,7 +1136,7 @@ fun SubagentSessionSheet(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
+                            .padding(innerPadding).consumeWindowInsets(innerPadding),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {

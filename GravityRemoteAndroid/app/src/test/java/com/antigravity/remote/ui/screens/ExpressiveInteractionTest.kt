@@ -1,5 +1,10 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -145,11 +150,12 @@ class ExpressiveInteractionTest {
             val plus = compose.onNodeWithContentDescription("添加附件").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val slash = compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val name = compose.onNodeWithText(choice.shortTitle, substring = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            val context = compose.onNodeWithText(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val context = compose.onNode(hasClickAction() and hasText(label))
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             with(compose.density) {
                 assertTrue(plus.left >= 23.dp.toPx())
                 assertTrue(context.right <= 337.dp.toPx())
-                assertTrue(context.width >= 48.dp.toPx())
+                assertTrue("Context pill bounds: $context", context.width >= 64.dp.roundToPx())
                 assertTrue(plus.right <= slash.left && slash.right <= name.left && name.right <= context.left)
             }
         }
@@ -175,6 +181,24 @@ class ExpressiveInteractionTest {
     }
 
     @Test
+    fun searchBackClearsQueryBeforeReopening() {
+        lateinit var dispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            val context = LocalContext.current
+            val state = remember { AppState(context.applicationContext) }
+            dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            ConversationsScreen(state, 0.dp, {}, {}, {})
+        }
+        compose.onNodeWithContentDescription("搜索会话").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("needle")
+        compose.onNodeWithText("needle").assertExists()
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("搜索会话").performClick()
+        compose.onNodeWithText("搜索项目、分支或会话标题").assertIsDisplayed()
+    }
+
+    @Test
     fun fullscreenPreviewTracksThemeAndHandlesBackOnce() {
         val mode = mutableStateOf(AppAppearanceMode.LIGHT)
         lateinit var dispatcher: OnBackPressedDispatcher
@@ -183,7 +207,7 @@ class ExpressiveInteractionTest {
         compose.setContent {
             AntigravityTheme(mode.value, SurfaceMaterialPreference.FROSTED_TRANSLUCENT, false) {
                 PredictiveBackFullscreenDialog(onDismissRequest = { dismissed++ }) {
-                    dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+                    dispatcher = checkNotNull(LocalView.current.findViewTreeOnBackPressedDispatcherOwner()).onBackPressedDispatcher
                     window = (LocalView.current.parent as DialogWindowProvider).window
                     Box(Modifier.fillMaxSize()) { Text("预览") }
                 }

@@ -135,7 +135,7 @@ internal fun QuestionCard(tool: ToolCallItem, onSubmit: QuestionAction?) {
 private fun ChoiceRow(text: String, multi: Boolean, selected: Boolean, enabled: Boolean, choose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val selection = if (multi) Modifier.toggleable(selected, enabled, Role.Checkbox) { choose() }
-        else Modifier.selectable(selected, enabled, Role.RadioButton, choose)
+        else Modifier.selectable(selected, enabled, Role.RadioButton, onClick = choose)
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = if (selected) colors.secondaryContainer else colors.surfaceContainerLowest,

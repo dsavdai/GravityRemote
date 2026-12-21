@@ -403,15 +403,17 @@ fun DesktopUserMessageRow(
             }
 
             if (message.content.isNotEmpty()) {
+                val anchor = remember { MenuPressAnchor() }
                 Box {
                     Column(
                         modifier = Modifier
                             .widthIn(max = 310.dp)
                             .clip(bubbleShape)
                             .background(bubbleBg)
+                            .then(anchor.observer)
                             .combinedClickable(
                                 onClick = { showMenu = true },
-                        onLongClickLabel = "消息选项",
+                                onLongClickLabel = "消息选项",
                                 onLongClick = { showMenu = true }
                             )
                             .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -435,7 +437,8 @@ fun DesktopUserMessageRow(
                         }
                     }
 
-                    ExpressiveMenu(
+                    PressMenu(
+                        anchor = anchor,
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false }
                     ) {

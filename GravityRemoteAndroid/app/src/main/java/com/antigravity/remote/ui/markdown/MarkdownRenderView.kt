@@ -89,8 +89,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.antigravity.remote.ui.components.PredictiveBackFullscreenDialog
 import com.antigravity.remote.ui.components.ImageDecodeCache
 import com.antigravity.remote.ui.theme.AntigravityColors
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
@@ -731,14 +730,14 @@ private fun CodeBlockFullScreenDialog(
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    PredictiveBackFullscreenDialog(
+        onDismissRequest = onDismiss
     ) {
         Scaffold(
             containerColor = if (tokens.isDark) Color(0xFF0F0F12) else Color(0xFFFAFBFD),
             topBar = {
                 TopAppBar(
+                    windowInsets = TopAppBarDefaults.windowInsets,
                     title = {
                         Text(
                             text = language.ifBlank { "text" },
@@ -771,7 +770,8 @@ private fun CodeBlockFullScreenDialog(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (tokens.isDark) Color(0xFF17171A) else Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
             }

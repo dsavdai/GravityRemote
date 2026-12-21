@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.screens
 
+import com.antigravity.remote.ui.components.ExpressiveMenuDivider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -79,7 +80,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -292,186 +292,183 @@ fun NativeChatScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            Column(
-                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
-            ) {
-                TopAppBar(
-                    title = {
-                        Column(
-                            modifier = Modifier.heightIn(min = 48.dp).clickable(enabled = onOpenProject != null) {
-                                onOpenProject?.invoke(projectId)
-                            }
+            TopAppBar(
+                windowInsets = TopAppBarDefaults.windowInsets,
+                title = {
+                    Column(
+                        modifier = Modifier.heightIn(min = 48.dp).clickable(enabled = onOpenProject != null) {
+                            onOpenProject?.invoke(projectId)
+                        }
+                    ) {
+                        Text(
+                            text = liveConversation.displayTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tokens.primaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text(
-                                text = liveConversation.displayTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tokens.primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                when {
-                                    liveConversation.needsDecision -> {
-                                        LivePulseDot(color = SemanticBlue, size = 5.dp)
-                                        Text(
-                                            text = liveConversation.attentionLabel ?: "等待你的决策",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = tokens.infoText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    liveConversation.isStandby -> {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(SemanticAmber)
-                                        )
-                                        Text(
-                                            text = liveConversation.attentionLabel ?: "后台待命中",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = SemanticAmber,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    else -> {
-                                        Icon(
-                                            imageVector = if (liveConversation.isGlobalProject) Icons.Rounded.Public else Icons.Rounded.Folder,
-                                            contentDescription = null,
-                                            tint = if (liveConversation.isGlobalProject) tokens.tertiaryText else tokens.accentText,
-                                            modifier = Modifier.size(11.5.dp)
-                                        )
-                                        Text(
-                                            text = projectName,
-                                            fontSize = 11.5.sp,
-                                            color = tokens.secondaryText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                            when {
+                                liveConversation.needsDecision -> {
+                                    LivePulseDot(color = SemanticBlue, size = 5.dp)
+                                    Text(
+                                        text = liveConversation.attentionLabel ?: "等待你的决策",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = tokens.infoText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                liveConversation.isStandby -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(SemanticAmber)
+                                    )
+                                    Text(
+                                        text = liveConversation.attentionLabel ?: "后台待命中",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = SemanticAmber,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                else -> {
+                                    Icon(
+                                        imageVector = if (liveConversation.isGlobalProject) Icons.Rounded.Public else Icons.Rounded.Folder,
+                                        contentDescription = null,
+                                        tint = if (liveConversation.isGlobalProject) tokens.tertiaryText else tokens.accentText,
+                                        modifier = Modifier.size(11.5.dp)
+                                    )
+                                    Text(
+                                        text = projectName,
+                                        fontSize = 11.5.sp,
+                                        color = tokens.secondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "返回",
+                            tint = tokens.primaryText
+                        )
+                    }
+                },
+                actions = {
+                    Box {
+                        IconButton(onClick = { showMoreMenu = true }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "返回",
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "更多选项",
                                 tint = tokens.primaryText
                             )
                         }
-                    },
-                    actions = {
-                        Box {
-                            IconButton(onClick = { showMoreMenu = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "更多选项",
-                                    tint = tokens.primaryText
-                                )
-                            }
-                            ExpressiveMenu(
-                                expanded = showMoreMenu,
-                                onDismissRequest = { showMoreMenu = false }
-                            ) {
-                                ExpressiveMenuItem(
-                                    text = { Text("重命名会话") },
-                                    leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        renameDraft = liveConversation.displayTitle
-                                        showRenameDialog = true
-                                    }
-                                )
-                                if (onOpenProject != null) {
-                                    ExpressiveMenuItem(
-                                        text = { Text("查看所属项目") },
-                                        leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            onOpenProject(projectId)
-                                        }
-                                    )
+                        ExpressiveMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            ExpressiveMenuItem(
+                                text = { Text("重命名会话") },
+                                leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    renameDraft = liveConversation.displayTitle
+                                    showRenameDialog = true
                                 }
-                                if (onNewConversation != null) {
-                                    ExpressiveMenuItem(
-                                        text = { Text("在此项目新建对话") },
-                                        leadingIcon = { Icon(Icons.Rounded.AddComment, contentDescription = null) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            onNewConversation(projectId)
-                                        }
-                                    )
-                                }
-                                if (projectObj?.hasValidFolder == true) {
-                                    ExpressiveMenuItem(
-                                        text = { Text("浏览项目文件") },
-                                        leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            showProjectFileBrowser = true
-                                        }
-                                    )
-                                }
-                                HorizontalDivider()
+                            )
+                            if (onOpenProject != null) {
                                 ExpressiveMenuItem(
-                                    text = { Text(if (liveConversation.isPinned) "取消置顶" else "置顶会话") },
-                                    leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
+                                    text = { Text("查看所属项目") },
+                                    leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
                                     onClick = {
                                         showMoreMenu = false
-                                        scope.launch {
-                                            appState.updateConversationAnnotations(
-                                                conversationId,
-                                                pinned = !liveConversation.isPinned
-                                            )
-                                        }
-                                    }
-                                )
-                                ExpressiveMenuItem(
-                                    text = { Text(if (liveConversation.isStarred) "取消星标" else "星标会话") },
-                                    leadingIcon = { Icon(Icons.Rounded.Star, contentDescription = null) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        scope.launch {
-                                            appState.updateConversationAnnotations(
-                                                conversationId,
-                                                starred = !liveConversation.isStarred
-                                            )
-                                        }
-                                    }
-                                )
-                                HorizontalDivider()
-                                ExpressiveMenuItem(
-                                    text = { Text("刷新对话记录") },
-                                    leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        scope.launch {
-                                            val h = async { appState.loadConversationHistory(conversationId, force = true) }
-                                            val t = async { appState.loadConversationTelemetry(conversationId) }
-                                            h.await()
-                                            t.await()
-                                        }
+                                        onOpenProject(projectId)
                                     }
                                 )
                             }
+                            if (onNewConversation != null) {
+                                ExpressiveMenuItem(
+                                    text = { Text("在此项目新建对话") },
+                                    leadingIcon = { Icon(Icons.Rounded.AddComment, contentDescription = null) },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onNewConversation(projectId)
+                                    }
+                                )
+                            }
+                            if (projectObj?.hasValidFolder == true) {
+                                ExpressiveMenuItem(
+                                    text = { Text("浏览项目文件") },
+                                    leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showProjectFileBrowser = true
+                                    }
+                                )
+                            }
+                            ExpressiveMenuDivider()
+                            ExpressiveMenuItem(
+                                text = { Text(if (liveConversation.isPinned) "取消置顶" else "置顶会话") },
+                                leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    scope.launch {
+                                        appState.updateConversationAnnotations(
+                                            conversationId,
+                                            pinned = !liveConversation.isPinned
+                                        )
+                                    }
+                                }
+                            )
+                            ExpressiveMenuItem(
+                                text = { Text(if (liveConversation.isStarred) "取消星标" else "星标会话") },
+                                leadingIcon = { Icon(Icons.Rounded.Star, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    scope.launch {
+                                        appState.updateConversationAnnotations(
+                                            conversationId,
+                                            starred = !liveConversation.isStarred
+                                        )
+                                    }
+                                }
+                            )
+                            ExpressiveMenuDivider()
+                            ExpressiveMenuItem(
+                                text = { Text("刷新对话记录") },
+                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    scope.launch {
+                                        val h = async { appState.loadConversationHistory(conversationId, force = true) }
+                                        val t = async { appState.loadConversationTelemetry(conversationId) }
+                                        h.await()
+                                        t.await()
+                                    }
+                                }
+                            )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent
-                    )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
-
-            }
+            )
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {

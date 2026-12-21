@@ -1,0 +1,204 @@
+package com.antigravity.remote.ui.screens
+
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import com.antigravity.remote.model.AntigravityModel
+import com.antigravity.remote.model.AppAppearanceMode
+import com.antigravity.remote.model.ContextWindowTelemetry
+import com.antigravity.remote.model.ConversationTelemetry
+import com.antigravity.remote.model.OrchestratorPlannerModel
+import com.antigravity.remote.model.RemoteConversation
+import com.antigravity.remote.model.SurfaceMaterialPreference
+import com.antigravity.remote.model.ThinkingEffortLevel
+import com.antigravity.remote.state.AppState
+import com.antigravity.remote.ui.components.ExpressiveMenuItem
+import com.antigravity.remote.ui.components.MorphingComposerBar
+import com.antigravity.remote.ui.components.PredictiveBackFullscreenDialog
+import com.antigravity.remote.ui.theme.AntigravityTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w360dp-h780dp")
+class ExpressiveInteractionTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun islandDetailsAndSwitchOperateIndependently() {
+        val enabled = mutableStateOf(false)
+        compose.setContent {
+            Column {
+                IslandSettingsMenu(enabled.value, if (enabled.value) "已开启" else "已关闭", { enabled.value = it }) {
+                    Text("通知权限")
+                }
+            }
+        }
+        val toggle = compose.onNodeWithContentDescription("灵动岛实时通知开关")
+        val details = compose.onNodeWithText("通知权限")
+        details.assertDoesNotExist()
+        toggle.assertIsOff().performClick()
+        toggle.assertIsOn()
+        details.assertDoesNotExist()
+        compose.onNodeWithText("灵动岛实时通知").performClick()
+        details.assertIsDisplayed()
+        toggle.performClick()
+        toggle.assertIsOff()
+        details.assertIsDisplayed()
+        compose.onNodeWithText("灵动岛实时通知").performClick()
+        details.assertDoesNotExist()
+    }
+
+    @Test
+    fun longPressTargetsOnlyOneOccurrenceOfTheConversation() {
+        val menu = ConversationMenuState()
+        val conv = RemoteConversation("same")
+        compose.setContent {
+            val context = LocalContext.current
+            val state = remember { AppState(context.applicationContext) }
+            Column {
+                for (section in listOf("attention", "project:one")) {
+                    SwipeableConversationItem(conv, state, false, section, menu) {}
+                }
+            }
+        }
+        compose.onAllNodesWithText(conv.displayTitle)[1].performTouchInput { longClick() }
+        compose.onAllNodesWithText("永久删除").assertCountEquals(1)
+        compose.runOnIdle {
+            menu.dismiss(ConversationMenuKey("attention", conv.id))
+            assertEquals(ConversationMenuKey("project:one", conv.id), menu.menuTargetKey)
+        }
+        compose.onNodeWithText("永久删除").performClick()
+        compose.runOnIdle {
+            assertEquals(conv, menu.pendingDeleteConv)
+            assertEquals(null, menu.menuTargetKey)
+        }
+    }
+
+    @Test
+    fun pickerSelectionAndDisabledItemAreExposedToAccessibility() {
+        compose.setContent {
+            Column {
+                ExpressiveMenuItem(text = { Text("当前") }, selected = true, onClick = {})
+                ExpressiveMenuItem(text = { Text("移除") }, destructive = true, enabled = false, onClick = {})
+            }
+        }
+        compose.onNodeWithText("当前").assertIsSelected()
+        compose.onNodeWithText("移除").assertIsNotEnabled()
+    }
+
+    @Composable
+    private fun Composer(model: AntigravityModel, fraction: Double) {
+        MorphingComposerBar(
+            text = "", onTextChange = {}, placeholder = "消息", isStreaming = false,
+            selectedModel = model, onSelectModel = {},
+            selectedEffort = ThinkingEffortLevel.MEDIUM, onSelectEffort = {},
+            selectedOrchestratorPlanner = OrchestratorPlannerModel.NEON, onSelectOrchestratorPlanner = {},
+            telemetry = ConversationTelemetry("test", context = ContextWindowTelemetry(usedFraction = fraction)),
+            selectedProjectName = "long project name with many words", onTapProjectSelector = {},
+            onAttachmentsChange = {}, onSend = {}, onStop = {}
+        )
+    }
+
+    @Test
+    fun narrowComposerKeepsBothEndsInsideThePaddedBounds() {
+        val model = mutableStateOf(AntigravityModel.ORCHESTRATOR)
+        compose.setContent {
+            Box(Modifier.width(360.dp)) {
+                Composer(model.value, if (model.value == AntigravityModel.ORCHESTRATOR) 1.0 else 0.43)
+            }
+        }
+        for ((choice, label) in listOf(AntigravityModel.ORCHESTRATOR to "100%", AntigravityModel.GEMINI_4_CARBON to "43%")) {
+            compose.runOnIdle { model.value = choice }
+            val plus = compose.onNodeWithContentDescription("添加附件").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val slash = compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val name = compose.onNodeWithText(choice.shortTitle, substring = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val context = compose.onNodeWithText(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            with(compose.density) {
+                assertTrue(plus.left >= 23.dp.toPx())
+                assertTrue(context.right <= 337.dp.toPx())
+                assertTrue(context.width >= 48.dp.toPx())
+                assertTrue(plus.right <= slash.left && slash.right <= name.left && name.right <= context.left)
+            }
+        }
+    }
+
+    @Test
+    fun slashDeckSurvivesCancelledGestureAndClosesOnCommit() {
+        lateinit var dispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            Composer(AntigravityModel.GEMINI_4_CARBON, 0.43)
+        }
+        compose.onNodeWithContentDescription("打开指令菜单").performClick()
+        compose.onNodeWithText("/plan").assertIsDisplayed()
+        compose.runOnIdle {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(90f, 0f, 0.6f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        compose.onNodeWithText("/plan").assertIsDisplayed()
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.onNodeWithText("/plan").assertDoesNotExist()
+    }
+
+    @Test
+    fun fullscreenPreviewTracksThemeAndHandlesBackOnce() {
+        val mode = mutableStateOf(AppAppearanceMode.LIGHT)
+        lateinit var dispatcher: OnBackPressedDispatcher
+        lateinit var window: android.view.Window
+        var dismissed = 0
+        compose.setContent {
+            AntigravityTheme(mode.value, SurfaceMaterialPreference.FROSTED_TRANSLUCENT, false) {
+                PredictiveBackFullscreenDialog(onDismissRequest = { dismissed++ }) {
+                    dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+                    window = (LocalView.current.parent as DialogWindowProvider).window
+                    Box(Modifier.fillMaxSize()) { Text("预览") }
+                }
+            }
+        }
+        compose.onNodeWithText("预览").assertIsDisplayed()
+        for (appearance in listOf(AppAppearanceMode.LIGHT, AppAppearanceMode.DARK)) {
+            compose.runOnIdle { mode.value = appearance }
+            compose.runOnIdle {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                assertEquals(appearance == AppAppearanceMode.LIGHT, controller.isAppearanceLightStatusBars)
+                assertEquals(appearance == AppAppearanceMode.LIGHT, controller.isAppearanceLightNavigationBars)
+            }
+        }
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(1, dismissed) }
+    }
+}

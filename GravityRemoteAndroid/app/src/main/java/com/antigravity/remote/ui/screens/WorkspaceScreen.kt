@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.screens
 
+import com.antigravity.remote.ui.components.ExpressiveMenuDivider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -258,7 +258,6 @@ fun WorkspaceScreen(
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
             ) {
                 // 向下滚动时仅对滚入顶栏区的内容做柔和顶部渐隐，在最顶部时保持完全通透不变
                 Box(
@@ -296,6 +295,7 @@ fun WorkspaceScreen(
                             .fillMaxSize()
                             .dismissKeyboardOnScrollOrBlankTap()
                             .verticalScroll(scrollState)
+                            .statusBarsPadding()
                             .windowInsetsPadding(composerBottomInsets)
                             .padding(horizontal = 16.dp)
                             .padding(top = 76.dp, bottom = composerHeightDp + 16.dp),
@@ -663,6 +663,7 @@ private fun StudioControlBar(appState: AppState) {
     val overview = appState.studioOverview
     val tabs = StudioTab.entries
     val selectedIdx = tabs.indexOf(appState.studioTab).coerceAtLeast(0)
+    var showRangeMenu by remember { mutableStateOf(false) }
     var showWorkspaceMenu by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -721,31 +722,28 @@ private fun StudioControlBar(appState: AppState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(tokens.cardSurface)
-                        .border(0.6.dp, tokens.cardBorder, CircleShape)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    StudioTimeRange.entries.forEach { range ->
-                        val active = appState.studioRange == range
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) tokens.accentSubtleBg else Color.Transparent
-                                )
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .selectable(selected = active, role = Role.RadioButton) { appState.updateStudioRange(range) }
-                                .padding(horizontal = 8.dp), contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = range.title,
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else tokens.secondaryText
+                Box {
+                    Row(
+                        Modifier.clip(CircleShape).background(tokens.cardSurface)
+                            .border(0.6.dp, tokens.cardBorder, CircleShape)
+                            .heightIn(min = 48.dp)
+                            .clickable(onClickLabel = "选择时间范围") { showRangeMenu = true }
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(appState.studioRange.title, style = MaterialTheme.typography.labelLarge)
+                        Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(16.dp))
+                    }
+                    ExpressiveMenu(showRangeMenu, onDismissRequest = { showRangeMenu = false }) {
+                        StudioTimeRange.entries.forEach { range ->
+                            ExpressiveMenuItem(
+                                text = { Text(range.title) },
+                                selected = appState.studioRange == range,
+                                onClick = {
+                                    appState.updateStudioRange(range)
+                                    showRangeMenu = false
+                                }
                             )
                         }
                     }
@@ -791,26 +789,19 @@ private fun StudioControlBar(appState: AppState) {
                         ) {
                             ExpressiveMenuItem(
                                 text = { Text("全部项目") },
-                                trailingIcon = {
-                                    if (appState.studioWorkspace == "all") {
-                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = tokens.accentColor)
-                                    }
-                                },
+                                selected = appState.studioWorkspace == "all",
                                 onClick = {
                                     appState.updateStudioWorkspace("all")
                                     showWorkspaceMenu = false
                                 }
                             )
+                            ExpressiveMenuDivider()
                             workspaces.forEach { ws ->
                                 ExpressiveMenuItem(
                                     text = {
                                         Text("${if (ws.isCurrent) "● " else ""}${ws.id} (${TokenNumberFormatter.chinese(ws.tokens)})")
                                     },
-                                    trailingIcon = {
-                                        if (appState.studioWorkspace == ws.id) {
-                                            Icon(Icons.Rounded.Check, contentDescription = null, tint = tokens.accentColor)
-                                        }
-                                    },
+                                    selected = appState.studioWorkspace == ws.id,
                                     onClick = {
                                         appState.updateStudioWorkspace(ws.id)
                                         showWorkspaceMenu = false
@@ -1933,6 +1924,7 @@ private fun ConnectionSwitcherSheet(
                     .clip(cardShape)
                     .background(tokens.cardSurface)
                     .border(0.7.dp, tokens.cardBorder, cardShape)
+                    .verticalScroll(rememberScrollState())
             ) {
                 if (appState.hosts.isEmpty()) {
                     Row(
@@ -1951,45 +1943,35 @@ private fun ConnectionSwitcherSheet(
                 }
                 appState.hosts.forEachIndexed { idx, host ->
                     val isSelected = appState.selectedHost?.id == host.id
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp).clickable {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        ExpressiveMenuItem(
+                            modifier = Modifier.weight(1f),
+                            selected = isSelected,
+                            text = {
+                                Column {
+                                    Text(host.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        host.baseURLString.ifBlank { host.remoteURLString.orEmpty() },
+                                        fontSize = 11.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (isSelected) {
+                                        Text(appState.directHealth.label, fontSize = 12.sp)
+                                    }
+                                }
+                            },
+                            onClick = {
                                 appState.selectHost(host)
                                 onDismiss()
                             }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = host.name,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = tokens.primaryText
-                            )
-                            Text(
-                                text = host.baseURLString.ifBlank { host.remoteURLString.orEmpty() },
-                                fontSize = 11.5.sp,
-                                color = tokens.tertiaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (isSelected) {
-                            Text(
-                                text = appState.directHealth.label,
-                                fontSize = 12.sp,
-                                color = AntigravityColors.statusColor(appState.directHealth, tokens.secondaryText)
-                            )
-                        }
+                        )
                         TextButton(onClick = { onEditHost(host) }) {
                             Text("编辑", fontSize = 12.5.sp, color = tokens.accentText)
                         }
                     }
                     if (idx < appState.hosts.lastIndex) {
-                        HorizontalDivider(color = tokens.cardBorder)
+                        ExpressiveMenuDivider()
                     }
                 }
             }

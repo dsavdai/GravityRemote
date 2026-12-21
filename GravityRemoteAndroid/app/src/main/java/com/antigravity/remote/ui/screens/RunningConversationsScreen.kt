@@ -111,6 +111,7 @@ fun RunningConversationsScreen(
             topBar = {
                 Column {
                     TopAppBar(
+                        windowInsets = TopAppBarDefaults.windowInsets,
                         title = {
                             Text(
                                 text = "动态与提醒",
@@ -128,7 +129,10 @@ fun RunningConversationsScreen(
                                 )
                             }
                         },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = tokens.cardSurface)
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                        )
                     )
 
                 }

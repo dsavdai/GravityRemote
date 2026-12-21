@@ -93,14 +93,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.antigravity.remote.ui.components.PredictiveBackFullscreenDialog
 import com.antigravity.remote.model.FsBrowseResponse
 import com.antigravity.remote.model.ProjectSummary
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.model.TokenNumberFormatter
 import com.antigravity.remote.state.AppState
-import com.antigravity.remote.ui.components.ConversationRow
 import com.antigravity.remote.ui.components.dismissKeyboardOnScrollOrBlankTap
 import com.antigravity.remote.ui.markdown.FilePreviewTarget
 import com.antigravity.remote.ui.markdown.FileReferenceCodec
@@ -584,8 +582,9 @@ private fun ProjectSummaryCard(
                         }
                         onDelete?.let {
                             ExpressiveMenuItem(
-                                text = { Text("移除项目记录", color = AntigravityColors.DangerRed) },
-                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = AntigravityColors.DangerRed) },
+                                destructive = true,
+                                text = { Text("移除项目记录") },
+                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
                                     it()
@@ -671,6 +670,7 @@ fun ProjectDetailScreen(
 ) {
     val tokens = LocalSurfaceTokens.current
     val scope = rememberCoroutineScope()
+    val menu = remember(projectId) { ConversationMenuState() }
     val project = appState.project(projectId)
     var showFileBrowser by remember { mutableStateOf(false) }
     var showEditSheet by remember { mutableStateOf(false) }
@@ -704,6 +704,7 @@ fun ProjectDetailScreen(
         containerColor = tokens.canvasBackground,
         topBar = {
             TopAppBar(
+                windowInsets = TopAppBarDefaults.windowInsets,
                 title = {
                     Text(
                         text = project?.name ?: appState.projectDisplayName(projectId),
@@ -725,7 +726,10 @@ fun ProjectDetailScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = tokens.cardSurface)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
             )
         }
     ) { innerPadding ->
@@ -917,21 +921,22 @@ fun ProjectDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(cardShape)
-                            .background(tokens.cardSurface)
-                            .clickable { onOpenConversation(conv) }
                     ) {
-                        ConversationRow(
-                            conversation = conv,
-                            isRunning = conv.runState.isActive || appState.isStreaming(conv.id),
-                            projectName = project?.name ?: appState.projectDisplayName(conv),
-                            needsAttention = appState.isConversationNeedingAttention(conv),
-                            modifier = Modifier.fillMaxWidth()
+                        SwipeableConversationItem(
+                            conv = conv,
+                            appState = appState,
+                            showProjectBadge = false,
+                            section = "detail:$projectId",
+                            menu = menu,
+                            onOpenConversation = { onOpenConversation(conv) }
                         )
                     }
                 }
             }
         }
     }
+
+    ConversationActionDialogs(appState, menu)
 
     if (showFileBrowser && project?.primaryPath != null) {
         ProjectFileBrowserSheet(
@@ -1171,14 +1176,14 @@ fun RemoteDirectoryPickerSheet(
 
     LaunchedEffect(Unit) { loadDir(initialPath) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    PredictiveBackFullscreenDialog(
+        onDismissRequest = onDismiss
     ) {
         Scaffold(
             containerColor = tokens.canvasBackground,
             topBar = {
                 TopAppBar(
+                    windowInsets = TopAppBarDefaults.windowInsets,
                     title = { Text("选择 Mac 目录", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "关闭") }
@@ -1202,7 +1207,10 @@ fun RemoteDirectoryPickerSheet(
                             Text("选定当前", fontWeight = FontWeight.SemiBold)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = tokens.cardSurface)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
                 )
             }
         ) { innerPadding ->
@@ -1391,14 +1399,21 @@ fun ProjectFileBrowserSheet(
 
     LaunchedEffect(rootPath) { load(rootPath, showHidden) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    PredictiveBackFullscreenDialog(
+        onDismissRequest = {
+            val parent = browseState?.parentPath
+            if (!parent.isNullOrBlank() && currentPath.trimEnd('/') != rootPath.trimEnd('/')) {
+                load(parent, showHidden)
+            } else {
+                onDismiss()
+            }
+        }
     ) {
         Scaffold(
             containerColor = tokens.canvasBackground,
             topBar = {
                 TopAppBar(
+                    windowInsets = TopAppBarDefaults.windowInsets,
                     title = {
                         Text(
                             text = "$projectTitle · 文件",
@@ -1426,7 +1441,10 @@ fun ProjectFileBrowserSheet(
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = tokens.cardSurface)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
                 )
             }
         ) { innerPadding ->

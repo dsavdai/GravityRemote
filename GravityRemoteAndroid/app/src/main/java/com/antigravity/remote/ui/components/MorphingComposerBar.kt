@@ -45,7 +45,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -134,6 +133,7 @@ fun MorphingComposerBar(
     val scope = rememberCoroutineScope()
 
     var showSlashDeck by remember { mutableStateOf(false) }
+    val slashBack = predictiveBackOverlay(showSlashDeck) { showSlashDeck = false }
     var showModelSheet by remember { mutableStateOf(false) }
     var showContextSheet by remember { mutableStateOf(false) }
     var showAttachMenu by remember { mutableStateOf(false) }
@@ -163,18 +163,17 @@ fun MorphingComposerBar(
     }
     val contextPillText = when {
         isCompacting -> "压缩中…"
-        contextBadgeFraction != null -> "${(contextBadgeFraction * 100.0).roundToInt()}%"
+        contextBadgeFraction != null -> "${(contextBadgeFraction.coerceIn(0.0, 1.0) * 100.0).roundToInt()}%"
         else -> "上下文"
     }
 
-    // 统一输入框按钮几何体系：上排主按钮 36dp 正圆，下排工具按钮统一 32dp 全胶囊（CircleShape）
-    val primaryActionButtonSize = 48.dp
-    val primaryActionIconSize = 24.dp
-    val toolbarButtonHeight = 48.dp
+    val primaryActionButtonSize = 40.dp
+    val primaryActionIconSize = 20.dp
+    val toolbarButtonHeight = 36.dp
     val toolbarButtonShape = CircleShape
-    val toolbarIconSize = 18.dp
-    val toolbarHorizontalPadding = 12.dp
-    val toolbarItemSpacing = 6.dp
+    val toolbarIconSize = 15.dp
+    val toolbarHorizontalPadding = 10.dp
+    val toolbarItemSpacing = 4.dp
 
     fun handlePickedUris(uris: List<Uri>, preferImage: Boolean) {
         if (uris.isEmpty() || onAttachmentsChange == null) return
@@ -233,6 +232,7 @@ fun MorphingComposerBar(
     ) {
         AnimatedVisibility(
             visible = showSlashDeck,
+            modifier = slashBack,
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom)
         ) {
@@ -251,10 +251,11 @@ fun MorphingComposerBar(
 
         // 24dp 圆角饱满一体化输入盒
         val corner by animateDpAsState(
-            if (text.contains('\n') || attachments.isNotEmpty()) 20.dp else 32.dp,
+            if (text.contains('\n') || attachments.isNotEmpty()) 18.dp else 24.dp,
             ExpressiveMotion.spatial(), label = "composer corners"
         )
-        val composerShape = RoundedCornerShape(corner)
+        // Even the padded rectangle clears the arc: hypot(24 - 12, 24 - 8) = 20 < 24.
+        val composerShape = RoundedCornerShape(corner.coerceIn(18.dp, 24.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -426,11 +427,11 @@ fun MorphingComposerBar(
             // 下排工具栏（弹性自适应单行，杜绝横向滚动边界硬切右侧圆角）：每个按钮始终保持完整封闭的圆形/胶囊轮廓
             val hasProjectPill = !selectedProjectName.isNullOrBlank() && onTapProjectSelector != null
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                // `+` 附件选择菜单（32dp 正圆）
+                // `+` 附件选择菜单（36dp 正圆）
                 if (onAttachmentsChange != null) {
                     Box {
                         Box(
@@ -478,7 +479,7 @@ fun MorphingComposerBar(
                     }
                 }
 
-                // `/` 快捷指令按钮（与 `+` 对称的 32dp 正圆，紧凑美观且释放窄屏空间）
+                // `/` 快捷指令按钮（与 `+` 对称的 36dp 正圆，紧凑美观且释放窄屏空间）
                 Box(
                     modifier = Modifier
                         .size(toolbarButtonHeight)
@@ -488,7 +489,7 @@ fun MorphingComposerBar(
                             else tokens.subtleFill
                         )
                         .semantics { contentDescription = if (showSlashDeck) "关闭指令菜单" else "打开指令菜单" }
-                            .clickable { showSlashDeck = !showSlashDeck },
+                        .clickable { showSlashDeck = !showSlashDeck },
                     contentAlignment = Alignment.Center
                 ) {
                     if (showSlashDeck) {
@@ -501,7 +502,7 @@ fun MorphingComposerBar(
                     } else {
                         Text(
                             text = "/",
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = tokens.secondaryText
                         )
@@ -512,7 +513,8 @@ fun MorphingComposerBar(
                 if (hasProjectPill) {
                     Row(
                         modifier = Modifier
-                            .widthIn(min = 48.dp, max = 144.dp)
+                            .weight(0.8f, fill = false)
+                            .widthIn(max = 144.dp)
                             .heightIn(min = toolbarButtonHeight)
                             .clip(toolbarButtonShape)
                             .background(MaterialTheme.colorScheme.secondaryContainer)
@@ -541,7 +543,8 @@ fun MorphingComposerBar(
                 // 模型 + 思考强度胶囊（保证右侧完整圆角，极窄屏仅在内部温和省略模型名）
                 Row(
                     modifier = Modifier
-                        .widthIn(min = 48.dp, max = 212.dp)
+                        .weight(1.2f, fill = false)
+                        .widthIn(max = 212.dp)
                         .heightIn(min = toolbarButtonHeight)
                         .clip(toolbarButtonShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
@@ -552,43 +555,23 @@ fun MorphingComposerBar(
                 ) {
                     OfficialModelLogo(model = selectedModel, size = toolbarIconSize)
 
+                    val modelLabel = when {
+                        selectedModel == AntigravityModel.ORCHESTRATOR -> {
+                            val effort = selectedOrchestratorPlanner.clampedEffort(selectedEffort)
+                            "${selectedModel.shortTitle} · ${selectedOrchestratorPlanner.shortTitle} · ${effort.shortTitle}"
+                        }
+                        selectedModel.supportsAdjustableEffort ->
+                            "${selectedModel.shortTitle} · ${selectedModel.clampedEffort(selectedEffort).shortTitle}"
+                        else -> selectedModel.shortTitle
+                    }
                     Text(
-                        text = selectedModel.shortTitle,
+                        text = modelLabel,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = tokens.primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
-                    )
-
-                    if (selectedModel == AntigravityModel.ORCHESTRATOR) {
-                        Text("·", fontSize = 12.sp, color = tokens.tertiaryText)
-                        Text(
-                            text = "${selectedOrchestratorPlanner.shortTitle} · ${selectedOrchestratorPlanner.clampedEffort(selectedEffort).shortTitle}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = tokens.accentText,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    } else if (selectedModel.supportsAdjustableEffort) {
-                        Text("·", fontSize = 12.sp, color = tokens.tertiaryText)
-                        Text(
-                            text = selectedModel.clampedEffort(selectedEffort).shortTitle,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = tokens.accentText,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    Icon(
-                        imageVector = Icons.Rounded.UnfoldMore,
-                        contentDescription = null,
-                        tint = tokens.tertiaryText,
-                        modifier = Modifier.size(13.dp)
                     )
                 }
 

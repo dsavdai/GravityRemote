@@ -1,5 +1,10 @@
 package com.antigravity.remote.ui
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.antigravity.remote.ui.components.predictiveBackOverlay
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -88,6 +93,8 @@ private object Route {
     fun projectDetail(projectId: String): String = "project/${Uri.encode(projectId)}"
 }
 
+private val BackEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
+
 @Composable
 fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () -> Unit) {
     val tokens = LocalSurfaceTokens.current
@@ -126,7 +133,7 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
         modifier = Modifier
             .fillMaxSize()
             .background(tokens.canvasBackground)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         NavHost(
             navController = navController,
@@ -147,24 +154,22 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
                 )
             },
             popEnterTransition = {
-                slideInHorizontally(
-                    animationSpec = ExpressiveMotion.spatial(),
-                    initialOffsetX = { fullWidth -> -(fullWidth / 4) }
-                ) + fadeIn(
-                    animationSpec = ExpressiveMotion.effects(),
-                    initialAlpha = 0.88f
-                )
+                scaleIn(tween(320, easing = BackEasing), initialScale = 0.96f) +
+                    slideInHorizontally(tween(320, easing = BackEasing)) { -it / 6 } +
+                    fadeIn(tween(320, easing = BackEasing), initialAlpha = 0.88f)
             },
             popExitTransition = {
-                slideOutHorizontally(
-                    animationSpec = ExpressiveMotion.spatial(),
-                    targetOffsetX = { fullWidth -> fullWidth }
-                )
+                scaleOut(tween(320, easing = BackEasing), targetScale = 0.91f) +
+                    slideOutHorizontally(tween(320, easing = BackEasing)) { it / 3 } +
+                    fadeOut(tween(320, easing = BackEasing))
             },
             modifier = Modifier.fillMaxSize()
         ) {
             composable(Route.MAIN) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                val tabBack = predictiveBackOverlay(
+                    enabled = currentRoute == Route.MAIN && appState.selectedTab != MainTab.WORKSPACE
+                ) { appState.selectedTab = MainTab.WORKSPACE }
+                Box(modifier = Modifier.fillMaxSize().then(tabBack)) {
                     stateHolder.SaveableStateProvider(key = appState.selectedTab.name) {
                         when (appState.selectedTab) {
                             MainTab.WORKSPACE -> WorkspaceScreen(
@@ -176,7 +181,7 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
 
                             MainTab.CONVERSATIONS -> ConversationsScreen(
                                 appState = appState,
-                            bottomClearance = if (showBottomBar) bottomNavContentHeightDp else 0.dp,
+                                bottomClearance = if (showBottomBar) bottomNavContentHeightDp else 0.dp,
                                 onOpenConversation = { conv -> navController.navigate(Route.chat(conv.id)) },
                                 onOpenProjectDetail = { projectId ->
                                     navController.navigate(Route.projectDetail(projectId))

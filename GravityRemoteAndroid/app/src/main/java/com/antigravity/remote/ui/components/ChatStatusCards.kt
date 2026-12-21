@@ -448,7 +448,8 @@ fun SlashCommandDeck(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MenuShape,
-        color = colors.surfaceContainerHigh,
+        color = colors.surfaceContainerLow,
+        border = menuBorder(),
         tonalElevation = MenuTonalElevation,
         shadowElevation = MenuShadowElevation
     ) {
@@ -458,7 +459,7 @@ fun SlashCommandDeck(
         ) {
             items(SlashCommandDefinition.builtIn, key = { it.id }) { item ->
                 ExpressiveMenuItem(
-                    leadingIcon = { Icon(slashIcon(item.iconKey), contentDescription = null, tint = colors.primary) },
+                    leadingIcon = { Icon(slashIcon(item.iconKey), contentDescription = null) },
                     text = {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically) {

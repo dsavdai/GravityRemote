@@ -1,5 +1,9 @@
 package com.antigravity.remote.ui.screens
 
+import com.antigravity.remote.ui.components.MenuPressAnchor
+import com.antigravity.remote.ui.components.PressMenu
+import com.antigravity.remote.ui.components.predictiveBackOverlay
+import com.antigravity.remote.ui.components.ExpressiveMenuDivider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,7 +44,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -172,6 +175,10 @@ fun ConversationsScreen(
     var viewMode by remember { mutableStateOf(ThreadListViewMode.WORKSPACES) }
     var searchText by remember { mutableStateOf("") }
     var isSearchVisible by remember { mutableStateOf(false) }
+    val searchBack = predictiveBackOverlay(isSearchVisible) {
+        isSearchVisible = false
+        searchText = ""
+    }
     var filter by remember { mutableStateOf(ConversationFilterTab.ACTIVE) }
     var projectScope by remember { mutableStateOf<ConversationProjectScope>(ConversationProjectScope.All) }
     var showFilterMenu by remember { mutableStateOf(false) }
@@ -186,10 +193,7 @@ fun ConversationsScreen(
     var browsingFilesProject by remember { mutableStateOf<ProjectSummary?>(null) }
     var previewFileTarget by remember { mutableStateOf<FilePreviewTarget?>(null) }
 
-    var renamingConv by remember { mutableStateOf<RemoteConversation?>(null) }
-    var renameDraft by remember { mutableStateOf("") }
-    var pendingDeleteConv by remember { mutableStateOf<RemoteConversation?>(null) }
-    var menuTargetConvId by remember { mutableStateOf<String?>(null) }
+    val menu = remember { ConversationMenuState() }
     var isRefreshing by remember { mutableStateOf(false) }
 
     // 响应从其他入口带过来的项目过滤/项目详情跳转
@@ -422,12 +426,13 @@ fun ConversationsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
         ) {
             // 单行紧凑顶栏（1:1 对齐 iOS：纯文字主标 + 融合筛选菜单 + 原创 24×24 几何图标按钮组）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -478,10 +483,8 @@ fun ConversationsScreen(
                     ) {
                         ConversationFilterTab.entries.forEach { tab ->
                             ExpressiveMenuItem(
-                                text = { Text(tab.title, fontWeight = if (filter == tab) FontWeight.SemiBold else FontWeight.Normal) },
-                                trailingIcon = if (filter == tab) {
-                                    { Icon(Icons.Rounded.Check, null, tint = tokens.accentColor, modifier = Modifier.size(16.dp)) }
-                                } else null,
+                                text = { Text(tab.title) },
+                                selected = filter == tab,
                                 onClick = {
                                     filter = tab
                                     showFilterMenu = false
@@ -489,12 +492,10 @@ fun ConversationsScreen(
                             )
                         }
                         if (appState.projects.isNotEmpty()) {
-                            HorizontalDivider()
+                            ExpressiveMenuDivider()
                             ExpressiveMenuItem(
                                 text = { Text("全部工作区") },
-                                trailingIcon = if (projectScope == ConversationProjectScope.All) {
-                                    { Icon(Icons.Rounded.Check, null, tint = tokens.accentColor, modifier = Modifier.size(16.dp)) }
-                                } else null,
+                                selected = projectScope == ConversationProjectScope.All,
                                 onClick = {
                                     projectScope = ConversationProjectScope.All
                                     showFilterMenu = false
@@ -502,10 +503,8 @@ fun ConversationsScreen(
                             )
                             ExpressiveMenuItem(
                                 text = { Text("全局工作区") },
-                                leadingIcon = { Icon(Icons.Rounded.Public, null, modifier = Modifier.size(16.dp)) },
-                                trailingIcon = if (projectScope == ConversationProjectScope.Global) {
-                                    { Icon(Icons.Rounded.Check, null, tint = tokens.accentColor, modifier = Modifier.size(16.dp)) }
-                                } else null,
+                                leadingIcon = { Icon(Icons.Rounded.Public, null) },
+                                selected = projectScope == ConversationProjectScope.Global,
                                 onClick = {
                                     projectScope = ConversationProjectScope.Global
                                     showFilterMenu = false
@@ -515,10 +514,8 @@ fun ConversationsScreen(
                                 val isSel = projectScope == ConversationProjectScope.Project(proj.id)
                                 ExpressiveMenuItem(
                                     text = { Text(proj.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    leadingIcon = { Icon(Icons.Rounded.Folder, null, modifier = Modifier.size(16.dp)) },
-                                    trailingIcon = if (isSel) {
-                                        { Icon(Icons.Rounded.Check, null, tint = tokens.accentColor, modifier = Modifier.size(16.dp)) }
-                                    } else null,
+                                    leadingIcon = { Icon(Icons.Rounded.Folder, null) },
+                                    selected = isSel,
                                     onClick = {
                                         projectScope = ConversationProjectScope.Project(proj.id)
                                         showFilterMenu = false
@@ -527,10 +524,10 @@ fun ConversationsScreen(
                             }
                         }
                         if (appState.selectedHost != null) {
-                            HorizontalDivider()
+                            ExpressiveMenuDivider()
                             ExpressiveMenuItem(
                                 text = { Text("新建本地项目") },
-                                leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null, modifier = Modifier.size(17.dp)) },
+                                leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null) },
                                 onClick = {
                                     showFilterMenu = false
                                     showCreateProject = true
@@ -607,6 +604,7 @@ fun ConversationsScreen(
             // 按需展开的紧凑搜索框
             AnimatedVisibility(
                 visible = isSearchVisible,
+                modifier = searchBack,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
@@ -718,20 +716,15 @@ fun ConversationsScreen(
                                 if (attentionSpotlight.isNotEmpty()) {
                                     item(key = "ws_attention") {
                                         ConversationGroupCard(
+                                            section = "attention",
                                             title = "待处理提醒",
                                             count = attentionSpotlight.size,
                                             titleColor = tokens.infoText,
                                             conversations = attentionSpotlight,
                                             appState = appState,
                                             showProjectBadge = true,
-                                            menuTargetConvId = menuTargetConvId,
-                                            onSetMenuTarget = { menuTargetConvId = it },
-                                            onOpenConversation = onOpenConversation,
-                                            onStartRename = {
-                                                renameDraft = it.displayTitle
-                                                renamingConv = it
-                                            },
-                                            onRequestDelete = { pendingDeleteConv = it }
+                                            menu = menu,
+                                            onOpenConversation = onOpenConversation
                                         )
                                     }
                                 }
@@ -741,20 +734,15 @@ fun ConversationsScreen(
                                     item(key = "ws_running") {
                                         val title = if (runningSpotlight.any { it.isStandby }) "进行中与待命" else "进行中"
                                         ConversationGroupCard(
+                                            section = "running",
                                             title = title,
                                             count = runningSpotlight.size,
                                             titleColor = tokens.successText,
                                             conversations = runningSpotlight,
                                             appState = appState,
                                             showProjectBadge = true,
-                                            menuTargetConvId = menuTargetConvId,
-                                            onSetMenuTarget = { menuTargetConvId = it },
-                                            onOpenConversation = onOpenConversation,
-                                            onStartRename = {
-                                                renameDraft = it.displayTitle
-                                                renamingConv = it
-                                            },
-                                            onRequestDelete = { pendingDeleteConv = it }
+                                            menu = menu,
+                                            onOpenConversation = onOpenConversation
                                         )
                                     }
                                 }
@@ -800,8 +788,7 @@ fun ConversationsScreen(
                                             runningCount = liveCountForProject(project),
                                             isExpanded = isExpanded,
                                             appState = appState,
-                                            menuTargetConvId = menuTargetConvId,
-                                            onSetMenuTarget = { menuTargetConvId = it },
+                                            menu = menu,
                                             onToggleExpand = {
                                                 expandedProjectIds = if (expandedProjectIds.contains(project.id)) {
                                                     expandedProjectIds - project.id
@@ -814,12 +801,7 @@ fun ConversationsScreen(
                                             onOpenProjectDetail = { onOpenProjectDetail(project.id) },
                                             onBrowseProjectFiles = { browsingFilesProject = project },
                                             onEditProject = { editingProject = project },
-                                            onDeleteProject = { deletingProject = project },
-                                            onStartRenameConv = {
-                                                renameDraft = it.displayTitle
-                                                renamingConv = it
-                                            },
-                                            onRequestDeleteConv = { pendingDeleteConv = it }
+                                            onDeleteProject = { deletingProject = project }
                                         )
                                     }
                                 } else if (cleanQuery.isEmpty()) {
@@ -861,17 +843,11 @@ fun ConversationsScreen(
                                             conversations = globalActiveConvs,
                                             isExpanded = cleanQuery.isNotEmpty() || isGlobalExpanded,
                                             appState = appState,
-                                            menuTargetConvId = menuTargetConvId,
-                                            onSetMenuTarget = { menuTargetConvId = it },
+                                            menu = menu,
                                             onToggleExpand = { isGlobalExpanded = !isGlobalExpanded },
                                             onOpenConversation = onOpenConversation,
                                             onNewGlobalConversation = { onNewConversation(null) },
-                                            onOpenGlobalDetail = { onOpenProjectDetail(RemoteConversation.GLOBAL_PROJECT_ID) },
-                                            onStartRenameConv = {
-                                                renameDraft = it.displayTitle
-                                                renamingConv = it
-                                            },
-                                            onRequestDeleteConv = { pendingDeleteConv = it }
+                                            onOpenGlobalDetail = { onOpenProjectDetail(RemoteConversation.GLOBAL_PROJECT_ID) }
                                         )
                                     }
                                 }
@@ -926,20 +902,15 @@ fun ConversationsScreen(
                                     BucketTitleTone.NORMAL -> tokens.secondaryText
                                 }
                                 ConversationGroupCard(
+                                    section = "timeline:${bucket.id}",
                                     title = bucket.title,
                                     count = bucket.items.size,
                                     titleColor = titleColor,
                                     conversations = bucket.items,
                                     appState = appState,
                                     showProjectBadge = projectScope == ConversationProjectScope.All,
-                                    menuTargetConvId = menuTargetConvId,
-                                    onSetMenuTarget = { menuTargetConvId = it },
-                                    onOpenConversation = onOpenConversation,
-                                    onStartRename = {
-                                        renameDraft = it.displayTitle
-                                        renamingConv = it
-                                    },
-                                    onRequestDelete = { pendingDeleteConv = it }
+                                    menu = menu,
+                                    onOpenConversation = onOpenConversation
                                 )
                             }
 
@@ -1029,9 +1000,29 @@ fun ConversationsScreen(
         )
     }
 
-    renamingConv?.let { target ->
+    ConversationActionDialogs(appState, menu)
+}
+
+internal data class ConversationMenuKey(val section: String, val conversationId: String)
+
+internal class ConversationMenuState {
+    var menuTargetKey by mutableStateOf<ConversationMenuKey?>(null)
+    var renamingConv by mutableStateOf<RemoteConversation?>(null)
+    var pendingDeleteConv by mutableStateOf<RemoteConversation?>(null)
+
+    fun dismiss(key: ConversationMenuKey) {
+        if (menuTargetKey == key) menuTargetKey = null
+    }
+}
+
+@Composable
+internal fun ConversationActionDialogs(appState: AppState, menu: ConversationMenuState) {
+    val tokens = LocalSurfaceTokens.current
+    val scope = rememberCoroutineScope()
+    menu.renamingConv?.let { target ->
+        var renameDraft by remember(target.id) { mutableStateOf(target.displayTitle) }
         AlertDialog(
-            onDismissRequest = { renamingConv = null },
+            onDismissRequest = { menu.renamingConv = null },
             title = { Text("重命名会话") },
             text = {
                 OutlinedTextField(
@@ -1049,7 +1040,7 @@ fun ConversationsScreen(
                         val title = renameDraft.trim()
                         if (title.isNotEmpty()) {
                             scope.launch { appState.updateConversationAnnotations(target.id, title = title) }
-                            renamingConv = null
+                            menu.renamingConv = null
                         }
                     }
                 ) {
@@ -1057,28 +1048,28 @@ fun ConversationsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { renamingConv = null }) { Text("取消") }
+                TextButton(onClick = { menu.renamingConv = null }) { Text("取消") }
             }
         )
     }
 
-    pendingDeleteConv?.let { target ->
+    menu.pendingDeleteConv?.let { target ->
         AlertDialog(
-            onDismissRequest = { pendingDeleteConv = null },
+            onDismissRequest = { menu.pendingDeleteConv = null },
             title = { Text("确认永久删除该会话？") },
             text = { Text("删除后该会话与记录将从主机永久移除，无法撤销。") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         scope.launch { appState.deleteConversation(target.id) }
-                        pendingDeleteConv = null
+                        menu.pendingDeleteConv = null
                     }
                 ) {
                     Text("永久删除", color = AntigravityColors.DangerRed, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteConv = null }) { Text("取消") }
+                TextButton(onClick = { menu.pendingDeleteConv = null }) { Text("取消") }
             }
         )
     }
@@ -1093,17 +1084,14 @@ private fun ProjectWorkspaceTreeCard(
     runningCount: Int,
     isExpanded: Boolean,
     appState: AppState,
-    menuTargetConvId: String?,
-    onSetMenuTarget: (String?) -> Unit,
+    menu: ConversationMenuState,
     onToggleExpand: () -> Unit,
     onOpenConversation: (RemoteConversation) -> Unit,
     onNewConversationInProject: () -> Unit,
     onOpenProjectDetail: () -> Unit,
     onBrowseProjectFiles: () -> Unit,
     onEditProject: () -> Unit,
-    onDeleteProject: () -> Unit,
-    onStartRenameConv: (RemoteConversation) -> Unit,
-    onRequestDeleteConv: (RemoteConversation) -> Unit
+    onDeleteProject: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
     val shape = groupedShape(true, true)
@@ -1228,7 +1216,7 @@ private fun ProjectWorkspaceTreeCard(
                 ) {
                     ExpressiveMenuItem(
                         text = { Text("项目详情与全部会话") },
-                        leadingIcon = { Icon(Icons.Rounded.ListAlt, null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.ListAlt, null) },
                         onClick = {
                             showProjectMenu = false
                             onOpenProjectDetail()
@@ -1237,7 +1225,7 @@ private fun ProjectWorkspaceTreeCard(
                     if (project.hasValidFolder) {
                         ExpressiveMenuItem(
                             text = { Text("浏览项目代码文件") },
-                            leadingIcon = { Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
                             onClick = {
                                 showProjectMenu = false
                                 onBrowseProjectFiles()
@@ -1246,24 +1234,25 @@ private fun ProjectWorkspaceTreeCard(
                     }
                     ExpressiveMenuItem(
                         text = { Text("在此项目新建会话") },
-                        leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
                         onClick = {
                             showProjectMenu = false
                             onNewConversationInProject()
                         }
                     )
-                    HorizontalDivider()
+                    ExpressiveMenuDivider()
                     ExpressiveMenuItem(
                         text = { Text("编辑项目设置") },
-                        leadingIcon = { Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                         onClick = {
                             showProjectMenu = false
                             onEditProject()
                         }
                     )
                     ExpressiveMenuItem(
-                        text = { Text("移除项目", color = AntigravityColors.DangerRed) },
-                        leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = AntigravityColors.DangerRed, modifier = Modifier.size(18.dp)) },
+                        destructive = true,
+                        text = { Text("移除项目") },
+                        leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                         onClick = {
                             showProjectMenu = false
                             onDeleteProject()
@@ -1308,11 +1297,9 @@ private fun ProjectWorkspaceTreeCard(
                             conv = conv,
                             appState = appState,
                             showProjectBadge = false,
-                            menuExpanded = menuTargetConvId == conv.id,
-                            onSetMenuExpanded = { open -> onSetMenuTarget(if (open) conv.id else null) },
-                            onOpenConversation = { onOpenConversation(conv) },
-                            onStartRename = { onStartRenameConv(conv) },
-                            onRequestDelete = { onRequestDeleteConv(conv) }
+                            section = "project:${project.id}",
+                            menu = menu,
+                            onOpenConversation = { onOpenConversation(conv) }
                         )
                         if (idx < visibleConvs.lastIndex || hasMoreInProject) {
                             HorizontalDivider(
@@ -1351,14 +1338,11 @@ private fun GlobalWorkspaceCard(
     conversations: List<RemoteConversation>,
     isExpanded: Boolean,
     appState: AppState,
-    menuTargetConvId: String?,
-    onSetMenuTarget: (String?) -> Unit,
+    menu: ConversationMenuState,
     onToggleExpand: () -> Unit,
     onOpenConversation: (RemoteConversation) -> Unit,
     onNewGlobalConversation: () -> Unit,
-    onOpenGlobalDetail: () -> Unit,
-    onStartRenameConv: (RemoteConversation) -> Unit,
-    onRequestDeleteConv: (RemoteConversation) -> Unit
+    onOpenGlobalDetail: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
     val shape = groupedShape(true, true)
@@ -1441,11 +1425,9 @@ private fun GlobalWorkspaceCard(
                             conv = conv,
                             appState = appState,
                             showProjectBadge = false,
-                            menuExpanded = menuTargetConvId == conv.id,
-                            onSetMenuExpanded = { open -> onSetMenuTarget(if (open) conv.id else null) },
-                            onOpenConversation = { onOpenConversation(conv) },
-                            onStartRename = { onStartRenameConv(conv) },
-                            onRequestDelete = { onRequestDeleteConv(conv) }
+                            section = "global",
+                            menu = menu,
+                            onOpenConversation = { onOpenConversation(conv) }
                         )
                         if (idx < preview.lastIndex || conversations.size > preview.size) {
                             HorizontalDivider(
@@ -1481,17 +1463,15 @@ private fun GlobalWorkspaceCard(
 
 @Composable
 private fun ConversationGroupCard(
+    section: String,
     title: String,
     count: Int,
     titleColor: Color,
     conversations: List<RemoteConversation>,
     appState: AppState,
     showProjectBadge: Boolean,
-    menuTargetConvId: String?,
-    onSetMenuTarget: (String?) -> Unit,
-    onOpenConversation: (RemoteConversation) -> Unit,
-    onStartRename: (RemoteConversation) -> Unit,
-    onRequestDelete: (RemoteConversation) -> Unit
+    menu: ConversationMenuState,
+    onOpenConversation: (RemoteConversation) -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
     val shape = groupedShape(true, true)
@@ -1517,11 +1497,9 @@ private fun ConversationGroupCard(
                             conv = conv,
                             appState = appState,
                             showProjectBadge = showProjectBadge,
-                            menuExpanded = menuTargetConvId == conv.id,
-                            onSetMenuExpanded = { open -> onSetMenuTarget(if (open) conv.id else null) },
-                            onOpenConversation = { onOpenConversation(conv) },
-                            onStartRename = { onStartRename(conv) },
-                            onRequestDelete = { onRequestDelete(conv) }
+                            section = section,
+                            menu = menu,
+                            onOpenConversation = { onOpenConversation(conv) }
                         )
                     }
                 }
@@ -1532,18 +1510,18 @@ private fun ConversationGroupCard(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun SwipeableConversationItem(
+internal fun SwipeableConversationItem(
     conv: RemoteConversation,
     appState: AppState,
     showProjectBadge: Boolean,
-    menuExpanded: Boolean,
-    onSetMenuExpanded: (Boolean) -> Unit,
-    onOpenConversation: () -> Unit,
-    onStartRename: () -> Unit,
-    onRequestDelete: () -> Unit
+    section: String,
+    menu: ConversationMenuState,
+    onOpenConversation: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
     val scope = rememberCoroutineScope()
+    val anchor = remember(conv.id) { MenuPressAnchor() }
+    val rowKey = ConversationMenuKey(section, conv.id)
     val latestConv by rememberUpdatedState(conv)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -1609,31 +1587,33 @@ private fun SwipeableConversationItem(
                 needsAttentionOverride = appState.isConversationNeedingAttention(conv),
                 showProjectBadge = showProjectBadge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.combinedClickable(
+                isRunningOverride = conv.runState.isActive || appState.isStreaming(conv.id),
+                modifier = anchor.observer.combinedClickable(
                     onClick = onOpenConversation,
                     onLongClickLabel = "会话选项",
-                    onLongClick = { onSetMenuExpanded(true) }
+                    onLongClick = { menu.menuTargetKey = rowKey }
                 )
             )
         }
 
-        ExpressiveMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { onSetMenuExpanded(false) }
+        PressMenu(
+            anchor = anchor,
+            expanded = menu.menuTargetKey == rowKey,
+            onDismissRequest = { menu.dismiss(rowKey) }
         ) {
             ExpressiveMenuItem(
                 text = { Text("重命名") },
                 leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
                 onClick = {
-                    onSetMenuExpanded(false)
-                    onStartRename()
+                    menu.dismiss(rowKey)
+                    menu.renamingConv = conv
                 }
             )
             ExpressiveMenuItem(
                 text = { Text(if (conv.isPinned) "取消置顶" else "置顶会话") },
                 leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
                 onClick = {
-                    onSetMenuExpanded(false)
+                    menu.dismiss(rowKey)
                     scope.launch { appState.updateConversationAnnotations(conv.id, pinned = !conv.isPinned) }
                 }
             )
@@ -1641,7 +1621,7 @@ private fun SwipeableConversationItem(
                 text = { Text(if (conv.isStarred) "取消星标" else "添加星标") },
                 leadingIcon = { Icon(if (conv.isStarred) Icons.Rounded.StarOutline else Icons.Rounded.Star, null) },
                 onClick = {
-                    onSetMenuExpanded(false)
+                    menu.dismiss(rowKey)
                     scope.launch { appState.updateConversationAnnotations(conv.id, starred = !conv.isStarred) }
                 }
             )
@@ -1649,17 +1629,18 @@ private fun SwipeableConversationItem(
                 text = { Text(if (conv.isArchived) "取消归档" else "归档会话") },
                 leadingIcon = { Icon(Icons.Rounded.Archive, null) },
                 onClick = {
-                    onSetMenuExpanded(false)
+                    menu.dismiss(rowKey)
                     scope.launch { appState.updateConversationAnnotations(conv.id, archived = !conv.isArchived) }
                 }
             )
-            HorizontalDivider()
+            ExpressiveMenuDivider()
             ExpressiveMenuItem(
-                text = { Text("永久删除", color = AntigravityColors.DangerRed) },
-                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = AntigravityColors.DangerRed) },
+                destructive = true,
+                text = { Text("永久删除") },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                 onClick = {
-                    onSetMenuExpanded(false)
-                    onRequestDelete()
+                    menu.dismiss(rowKey)
+                    menu.pendingDeleteConv = conv
                 }
             )
         }

@@ -1,5 +1,18 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import com.antigravity.remote.ui.theme.ExpressiveMotion
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,7 +43,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -39,7 +51,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import com.antigravity.remote.ui.components.ExpressiveMenu
 import com.antigravity.remote.ui.components.ExpressiveMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -141,15 +152,16 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
         }
     }
 
+    val scroll = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize()) {
         AmbientCanvasBackground()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
+                .statusBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = bottomClearance + 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -287,15 +299,16 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                                 ) {
                                     ExpressiveMenuItem(
                                         text = { Text("编辑设备") },
-                                        leadingIcon = { Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                                         onClick = {
                                             menuHostId = null
                                             editingHost = host
                                         }
                                     )
                                     ExpressiveMenuItem(
-                                        text = { Text("删除设备", color = AntigravityColors.DangerRed) },
-                                        leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = AntigravityColors.DangerRed, modifier = Modifier.size(18.dp)) },
+                                        destructive = true,
+                                        text = { Text("删除设备") },
+                                        leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) },
                                         onClick = {
                                             menuHostId = null
                                             deletingHost = host
@@ -339,7 +352,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
             }
 
             SectionHeader("灵动岛 / 实时更新")
-            SettingsCard { IslandSettings(appState) }
+            SettingsCard(grouped = true) { IslandSettings(appState) }
 
             SectionHeader("模型与偏好")
             SettingsCard(grouped = true) {
@@ -378,9 +391,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                         ToolPermissionPreset.entries.forEach { preset ->
                             ExpressiveMenuItem(
                                 text = { Text(preset.title) },
-                                trailingIcon = {
-                                    if (preset == prefs.permissionPreset) Icon(Icons.Rounded.Check, null, tint = tokens.accentColor)
-                                },
+                                selected = preset == prefs.permissionPreset,
                                 onClick = {
                                     appState.updatePreferences { it.copy(permissionPresetRaw = preset.rawValue) }
                                     showPermissionMenu = false
@@ -404,9 +415,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                         AppAppearanceMode.entries.forEach { mode ->
                             ExpressiveMenuItem(
                                 text = { Text(mode.title) },
-                                trailingIcon = {
-                                    if (mode == prefs.appearanceMode) Icon(Icons.Rounded.Check, null, tint = tokens.accentColor)
-                                },
+                                selected = mode == prefs.appearanceMode,
                                 onClick = {
                                     appState.updatePreferences { it.copy(appearanceModeRaw = mode.rawValue) }
                                     showAppearanceMenu = false
@@ -431,9 +440,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                         SurfaceMaterialPreference.entries.forEach { mat ->
                             ExpressiveMenuItem(
                                 text = { Text(mat.title) },
-                                trailingIcon = {
-                                    if (mat == prefs.surfaceMaterial) Icon(Icons.Rounded.Check, null, tint = tokens.accentColor)
-                                },
+                                selected = mat == prefs.surfaceMaterial,
                                 onClick = {
                                     appState.updatePreferences { it.copy(surfaceMaterialRaw = mat.rawValue) }
                                     showMaterialMenu = false
@@ -509,6 +516,14 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                 }
             }
         }
+        Spacer(
+            Modifier.fillMaxWidth()
+                .graphicsLayer { alpha = (scroll.value / 24.dp.toPx()).coerceIn(0f, 1f) }
+                .background(Brush.verticalGradient(listOf(
+                    tokens.canvasBackground, tokens.canvasBackground.copy(alpha = 0.86f), Color.Transparent
+                )))
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+        )
     }
 
     updateDialogTitle?.let { title ->
@@ -666,49 +681,108 @@ private fun IslandSettings(appState: AppState) {
         }
     }
 
-    SettingsToggleRow("灵动岛实时通知", enabled) { value ->
+    val status = when {
+        island.testing -> "测试运行中"
+        !enabled -> "已关闭"
+        !island.allowed || island.promotionAllowed == false -> "已开启 · 待授权"
+        island.paused -> "已开启 · 已暂停"
+        island.promotionAllowed == true -> "已开启 · 实时更新就绪"
+        else -> "已开启 · 普通通知"
+    }
+    IslandSettingsMenu(enabled, status, onToggle = { value ->
         appState.updatePreferences { it.copy(liveIslandEnabled = value) }
         if (value && !island.allowed) authorize(false)
-    }
-    Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IslandBadge("通知权限", if (island.allowed) "已允许" else "未开启", island.allowed)
-        IslandBadge("canPostPromotedNotifications()",
-            island.promotionAllowed?.toString() ?: "需 Android 16", island.promotionAllowed)
-        IslandBadge("hasPromotableCharacteristics()",
-            island.promotable?.toString() ?: if (Build.VERSION.SDK_INT < 36) "需 Android 16" else "未发送",
-            island.promotable)
-        if (Build.VERSION.SDK_INT >= 36) {
-            IslandBadge("系统已提升 · FLAG_PROMOTED_ONGOING",
-                island.postedAsPromoted?.toString() ?: "待检测", island.postedAsPromoted)
+    }) {
+        TextButton(onClick = { authorize(false) }, modifier = Modifier.fillMaxWidth().settingSurface()) {
+            Text(when {
+                !island.allowed -> "允许通知"
+                island.promotionAllowed == false -> "允许实时更新"
+                island.promotionAllowed == true -> "实时更新设置"
+                else -> "系统通知设置"
+            })
+        }
+        TextButton(
+            enabled = enabled,
+            onClick = {
+                if (island.testing) island.test(false)
+                else if (island.allowed) island.test(true)
+                else authorize(true)
+            },
+            modifier = Modifier.fillMaxWidth().settingSurface()
+        ) {
+            Text(if (island.testing) "停止测试" else "测试上岛（模拟 2 个运行中任务）")
         }
         if (island.paused && !island.testing) {
-            TextButton(onClick = island::resume) { Text("恢复当前任务通知") }
+            TextButton(onClick = island::resume, modifier = Modifier.fillMaxWidth().settingSurface()) {
+                Text("恢复当前任务通知")
+            }
         }
-        Text(
-            if (island.testing) "正在模拟两个任务，点按通知可查看演示。"
-            else "通知会显示会话标题。断开连接只停止本批任务的通知同步。",
-            fontSize = 12.sp, color = tokens.secondaryText
+        Column(
+            Modifier.fillMaxWidth().settingSurface().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            IslandBadge("通知权限", if (island.allowed) "已允许" else "未开启", island.allowed)
+            IslandBadge("canPostPromotedNotifications()",
+                island.promotionAllowed?.toString() ?: "需 Android 16", island.promotionAllowed)
+            IslandBadge("hasPromotableCharacteristics()",
+                island.promotable?.toString() ?: if (Build.VERSION.SDK_INT < 36) "需 Android 16" else "未发送",
+                island.promotable)
+            if (Build.VERSION.SDK_INT >= 36) {
+                IslandBadge("系统已提升 · FLAG_PROMOTED_ONGOING",
+                    island.postedAsPromoted?.toString() ?: "待检测", island.postedAsPromoted)
+            }
+            Text(
+                if (island.testing) "正在模拟两个任务，点按通知可查看演示。"
+                else "通知会显示会话标题。断开连接只停止本批任务的通知同步。",
+                fontSize = 12.sp, color = tokens.secondaryText
+            )
+        }
+    }
+}
+
+@Composable
+internal fun IslandSettingsMenu(
+    enabled: Boolean,
+    status: String,
+    onToggle: (Boolean) -> Unit,
+    details: @Composable () -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val rotation by animateFloatAsState(
+        if (expanded) 180f else 0f, ExpressiveMotion.spatial(), label = "island details"
+    )
+    val action = if (expanded) "收起灵动岛详情与设置" else "展开灵动岛详情与设置"
+    Row(
+        Modifier.fillMaxWidth().settingSurface().padding(end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 56.dp)
+                .clickable(role = Role.Button, onClickLabel = action) { expanded = !expanded }
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("灵动岛实时通知", style = MaterialTheme.typography.bodyLarge)
+                Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(
+                Icons.Rounded.KeyboardArrowDown, contentDescription = null,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation }
+            )
+        }
+        Switch(
+            checked = enabled,
+            onCheckedChange = onToggle,
+            modifier = Modifier.semantics { contentDescription = "灵动岛实时通知开关" }
         )
     }
-    TextButton(onClick = { authorize(false) }, modifier = Modifier.fillMaxWidth()) {
-        Text(when {
-            !island.allowed -> "允许通知"
-            island.promotionAllowed == false -> "允许实时更新"
-            island.promotionAllowed == true -> "实时更新设置"
-            else -> "系统通知设置"
-        })
-    }
-    HorizontalDivider(color = tokens.cardBorder)
-    TextButton(
-        enabled = enabled,
-        onClick = {
-            if (island.testing) island.test(false)
-            else if (island.allowed) island.test(true)
-            else authorize(true)
-        },
-        modifier = Modifier.fillMaxWidth()
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically(ExpressiveMotion.spatial()) + fadeIn(ExpressiveMotion.effects()),
+        exit = shrinkVertically(ExpressiveMotion.spatial()) + fadeOut(ExpressiveMotion.effects())
     ) {
-        Text(if (island.testing) "停止测试" else "测试上岛（模拟 2 个运行中任务）")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { details() }
     }
 }
 

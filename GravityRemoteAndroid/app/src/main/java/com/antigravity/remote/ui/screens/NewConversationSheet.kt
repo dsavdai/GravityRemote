@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,12 +136,9 @@ fun NewChatScreen(
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            Column(
-                modifier = Modifier.background(
-                    tokens.canvasBackground.copy(alpha = if (tokens.isDark) 0.84f else 0.88f)
-                )
-            ) {
+            Column {
                 TopAppBar(
+                    windowInsets = TopAppBarDefaults.windowInsets,
                     title = {
                         Column(
                             modifier = Modifier.heightIn(min = 48.dp).clickable { showProjectPicker = true }
@@ -188,7 +186,8 @@ fun NewChatScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
                 HorizontalDivider(thickness = 0.6.dp, color = tokens.cardBorder)

@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,8 +82,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.antigravity.remote.ui.components.PredictiveBackFullscreenDialog
 import com.antigravity.remote.model.ArtifactItem
 import com.antigravity.remote.model.ChatMessage
 import com.antigravity.remote.model.DiffDocumentResponse
@@ -177,14 +177,14 @@ fun FilePreviewSheet(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    PredictiveBackFullscreenDialog(
+        onDismissRequest = onDismiss
     ) {
         Scaffold(
             containerColor = if (tokens.isDark) Color(0xFF0F0F12) else Color(0xFFFAFBFD),
             topBar = {
                 TopAppBar(
+                    windowInsets = TopAppBarDefaults.windowInsets,
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -260,7 +260,8 @@ fun FilePreviewSheet(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (tokens.isDark) Color(0xFF17171A) else Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
             }
@@ -583,14 +584,14 @@ fun DiffReviewSheet(
     val hunkBg = if (tokens.isDark) Color(0xFF2F71E3).copy(alpha = 0.16f) else Color(0xFF2F75C3).copy(alpha = 0.10f)
     val hunkFg = if (tokens.isDark) Color(0xFF6AA9F2) else Color(0xFF2F75C3)
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    PredictiveBackFullscreenDialog(
+        onDismissRequest = onDismiss
     ) {
         Scaffold(
             containerColor = if (tokens.isDark) Color(0xFF0F0F12) else Color(0xFFFAFBFD),
             topBar = {
                 TopAppBar(
+                    windowInsets = TopAppBarDefaults.windowInsets,
                     title = {
                         Text(
                             text = doc?.fileName?.ifBlank { "代码改动审查" } ?: "代码改动审查",
@@ -626,7 +627,8 @@ fun DiffReviewSheet(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (tokens.isDark) Color(0xFF17171A) else Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
             }
@@ -908,9 +910,9 @@ fun MediaLightboxSheet(
         }
     }
 
-    Dialog(
+    PredictiveBackFullscreenDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        darkBackground = true
     ) {
         Box(
             modifier = Modifier
@@ -1034,20 +1036,20 @@ fun SubagentSessionSheet(
         }
     }
 
-    Dialog(
+    PredictiveBackFullscreenDialog(
         onDismissRequest = {
             if (stack.size > 1) {
                 stack = stack.dropLast(1)
             } else {
                 onDismiss()
             }
-        },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        }
     ) {
         Scaffold(
             containerColor = tokens.canvasBackground,
             topBar = {
                 TopAppBar(
+                    windowInsets = TopAppBarDefaults.windowInsets,
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1086,7 +1088,10 @@ fun SubagentSessionSheet(
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = tokens.cardSurface)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
                 )
             }
         ) { innerPadding ->

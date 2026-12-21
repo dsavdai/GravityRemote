@@ -30,9 +30,23 @@ GravityRemoteAndroid/keystore/
 
 # Python
 __pycache__/
-*.py[cod]
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+.coverage.*
 .venv/
 
 # Local runtime & secrets
 *.log
 .env
+
+# Windows console build and local state
+/WinBridge/GravityRemoteWin.exe
+/WinBridge/GravityRemoteWin.pdb
+/WinBridge/*.tmp
+.gravityremote/
+bridge_token
+Thumbs.db
+Desktop.ini

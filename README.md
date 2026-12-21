@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/miracle09140327/GravityRemote/releases"><img src="https://img.shields.io/badge/Release-v1.0.0-3b82f6?style=flat-square" alt="Release v1.0.0" /></a>
-  <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20iOS%20%7C%20Android-10b981?style=flat-square" alt="Platforms" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20iOS%20%7C%20Android-10b981?style=flat-square" alt="Platforms" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -24,27 +24,58 @@
 
 但市面上的方案要么太重、要么依赖电脑亮屏不休眠、要么外网连接必须让手机装一堆会抢占系统代理槽位的 VPN 客户端。于是我干脆自己从头撸了一套**真正按日常高频手感打磨的跨端远程伴侣**：
 
-- 电脑端做成一个**下载即开、零繁琐配置**的 Mac 桌面控制台；
+- 电脑端做成一个**下载即开、零繁琐配置**的 Mac 与 Windows 桌面控制台；
 - 手机端同时原生写了 **iOS（SwiftUI Liquid Glass）** 与 **Android（Jetpack Compose Material 3）** 两套客户端，拒绝套壳网页将就；
 - 在 Markdown 渲染、多语言代码高亮、单轮 Diff 对比、断线重连幂等续传、微交互动效这些平时最影响阅读体验的地方死磕到底。
 
-现在把源码与三端打包产物完整开源出来，希望能帮到同样喜欢折腾、想把生产力装进口袋里的朋友。
+现在把各端源码和已有的打包产物开源出来，希望能帮到同样喜欢折腾、想把生产力装进口袋里的朋友。
 
-> **关于桌面端平台适配（诚邀共建 Windows 版！）**  
-> 因为我自己的主力开发环境是 Mac，所以目前电脑端伴侣与桌面控制台**只有 macOS 版本**。  
-> 不过整套架构的通信层（REST + SSE 流式转发）和核心 Python 桥接逻辑本身都是高度解耦、跨平台的——**如果你日常使用 Windows，或者熟悉 Windows 下的进程保活、托盘壳与内网穿透适配，非常欢迎直接 Fork 并提交 PR 一起共建 Windows 端！**
+<a id="windows"></a>
+
+## Windows 10 / 11 控制台
+
+此 [Fork](https://github.com/dsavdai/GravityRemote) 在 [上游 GravityRemote](https://github.com/miracle09140327/GravityRemote) 的基础上增加了 WinBridge。手机继续使用原版 iOS 或 Android 客户端。
+
+- **自己启动**　打开并登录 Antigravity 桌面端，准备 Python 3.10+。[下载 ZIP](https://github.com/dsavdai/GravityRemote/archive/refs/heads/main.zip) 并完整解压，双击 [启动Windows控制台.bat](启动Windows控制台.bat)。首次启动会在本机编译托盘程序，不修改登录自启。
+- **交给 Agent 部署**　复制下面的提示词。默认部署会注册当前用户登录自启，并打开 [本机控制台](http://127.0.0.1:8765/console) 供手机扫码。
+
+<a id="windows-agent"></a>
+
+### 🤖 AI Agent 一键部署到 Windows 指南
+
+直接发给 Antigravity、Codex、Claude Code 或 Cursor 👇
+
+```text
+请在这台 Windows 10/11 电脑上部署 https://github.com/dsavdai/GravityRemote 的 main 分支。
+按 README 的 Windows Agent 步骤操作。复用已有的本 Fork 工作目录，保护未提交改动。
+首次安装请克隆到固定目录，没有 Git 就下载 ZIP。检查 Python 3.10+，缺少时用 winget 安装 Python 3.12。
+在仓库根目录执行 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+允许为当前用户注册登录自启。不要停止现有服务、开放公网、修改防火墙或代理配置。
+验证 8765 的 bridgeOnline、antigravity.online、preventSleepActive 和本机控制台二维码。
+只报告安装目录、控制台地址、检查结果和失败时的处理建议。不要输出完整状态、令牌、配对码或二维码。
+若 Antigravity 未登录，请提示我登录后复检。
+```
+
+[Agent 执行步骤与验收命令](#windows-deploy) · [托盘、手机配对与网络排查](#windows-pairing)
 
 ---
 
 ## 核心亮点与界面实景
 
-### 1. 开箱即用的 Mac 连接中心与后台守护
-下载 `.dmg` 拖进「应用程序」直接双击就能用，不需要本地折腾 Python 依赖。首次启动会自动在本地释放桥接引擎并托管后台守护：
+### 1. 电脑端连接中心与后台守护
+Windows 10/11 的 [WinBridge](WinBridge/) 提供以下功能。
+
+- **WinForms 系统托盘**可打开 Edge / Chrome 应用窗口、复制配对码、查看日志和重启桥接。可选登录自启。
+- **息屏防休眠**通过 Windows `SetThreadExecutionState` 阻止系统空闲休眠，仍允许息屏和锁屏。手动睡眠和合盖策略仍然有效。
+- **局域网发现**用纯 Python 在 UDP 5353 上发布 mDNS 服务 `_antigravity._tcp.local`，手机可直接发现电脑，无需另装 Bonjour。
+- **远程连接**支持 Windows 版 Tailscale Funnel。本机控制台和 `/local/api/*` 只允许环回直连，拒绝转发请求。手机通过独立的令牌认证接口连接。[查看 Clash / TUN 分流建议](#windows-pairing)。
+
+在 Mac 上下载 `.dmg` 拖进「应用程序」直接双击就能用，不需要本地折腾 Python 依赖。首次启动会自动在本地释放桥接引擎并托管后台守护：
 
 - **息屏锁屏不断连**：自动绑定系统级 `caffeinate -i -s -w` 电源断言，允许 Mac 正常息屏与锁屏省电，但阻止系统深度休眠，手机随时唤起。
 - **开机常驻自启**：支持在控制台一键开启 `LaunchAgent` 后台保活，重启电脑后无需手动重开。
 - **零配置扫码 / 一键配对**：内置零第三方依赖的 ISO 18004 矢量二维码引擎，打开手机相机扫一下或者复制 `gravityremote://pair?...` 配对码，1 秒自动填好主机地址与令牌。
-- **出门外网加密直连（手机免装 VPN）**：集成 Tailscale Funnel 一键引导，只需在 Mac 端登录 Tailscale 并点一下开启转发（自动避让本机已被占用的 `443 / 8443 / 10000` 端口），**手机端无需安装 Tailscale，不抢占手机代理槽位**，5G 照样丝滑连回电脑；同时支持自定义 Cloudflare Tunnel 或自建域名。
+- **出门外网加密直连（手机免装 VPN）**：集成 Tailscale Funnel 一键引导，只需在电脑端登录 Tailscale 并点一下开启转发（自动避让本机已被占用的 `443 / 8443 / 10000` 端口），**手机端无需安装 Tailscale，不抢占手机代理槽位**，5G 照样丝滑连回电脑；同时支持自定义 Cloudflare Tunnel 或自建域名。
 
 <p align="center">
   <img src="docs/images/mac_console.png" width="760" alt="GravityRemote Mac 连接控制台" />
@@ -86,7 +117,7 @@
 - **工作台实时数据看台**：直观掌握当前桌面端在线状态、运行中/待命会话数、**5 小时窗口与每周配额池剩余节奏预警**、**近 26 周活动热力图**、分模型每日调用趋势与缓存命中率，以及趣味 Token 折算阅读量。
 - **四态工作流与实时提醒**：清晰区分「运行中」「后台待命」「等待决策」「新汇报待查看」四种会话状态，底部「会话」标签页自动同步未读角标；支持英文会话标题自动后台翻译并写回桌面端。
 - **SSE 断点续传与幂等去重**：出门切换 Wi-Fi / 5G 导致网络抖动时，客户端自动携带 `Last-Event-ID` 与 `runId` 发起并发竞速重连（同时探测局域网与外网端点），流式输出不断档不重复；支持运行中向当前会话继续发送排队消息，也支持随时中断生成。
-- **局域网零配置自动发现**：同一 Wi-Fi 下通过 Bonjour / NSD 自动扫描发现多台在线 Mac，点击即可配对。
+- **局域网零配置自动发现**：同一 Wi-Fi 下通过 Bonjour / NSD 自动扫描发现多台在线电脑，点击即可配对。
 
 <p align="center">
   <img src="docs/images/workspace_dark.png" width="215" alt="Studio 工作台总览" />
@@ -104,6 +135,7 @@
 
 | 模块 | 核心能力 |
 | :--- | :--- |
+| **Windows 桌面控制台** | WinForms 托盘、Edge / Chrome 应用窗口、登录自启、息屏保活、二维码、局域网发现、Tailscale Funnel 与更新检测 |
 | **Mac 桌面控制台** | 独立 Universal `.app` / `.dmg`、零依赖内嵌 Web 控制台、深浅主题、状态检测、一键开启开机自启、息屏防休眠守护、重置访问令牌、GitHub 新版本检测 |
 | **配对与发现** | Bonjour / mDNS（`_antigravity._tcp`）自动扫描、ISO 18004 矢量二维码扫码、Deep Link（`gravityremote://pair`）、剪贴板一键配对码导入、多主机管理与切换 |
 | **网络连接与穿透** | 局域网 / 外网双通道并发竞速探测、Tailscale Funnel 自动化部署与多端口冲突防护、自定义 HTTPS 域名支持、代理 VPN 兼容在线判断 |
@@ -117,8 +149,8 @@
 
 远程控制类工具最让人担心的就是公网暴露风险，GravityRemote 从架构底层做了严格隔离：
 
-1. **本机控制台严苛锁死 `127.0.0.1`**：所有涉及查看/重置令牌、启停开机自启、配置隧道的 `/local/api/*` 管理接口与控制台页面，仅允许本机环回地址直连访问，并主动拦截包含 `X-Forwarded-For`、`Tailscale-User-Login`、`Cf-Connecting-Ip` 等任何代理转发头的请求，外网绝无可能穿透进入控制台。
-2. **高强度随机 `Bearer Token` + 系统级加密存储**：首次启动生成 24 字节随机 URL 安全令牌（权限 `0o600` 落盘），移动端统一加密存储于 **iOS Keychain** 与 **Android Keystore（AES-256-GCM）** 中，服务端使用常量时间比对（`hmac.compare_digest`）。
+1. **本机控制台严苛锁死 `127.0.0.1`**：所有涉及查看/重置令牌、启停开机自启、配置隧道的 `/local/api/*` 管理接口与控制台页面，仅允许本机环回地址直连访问，并主动拦截包含 `X-Forwarded-For`、`Tailscale-User-Login`、`Cf-Connecting-Ip` 等任何代理转发头的请求。请勿将控制台页面或管理接口交给会重写来源并剥离代理头的反向代理。
+2. **高强度随机 `Bearer Token` + 系统级加密存储**：首次启动生成 24 字节随机 URL 安全令牌（macOS 使用 `0o600`，Windows 新建与轮换令牌时用 NTFS ACL 限定当前用户），移动端统一加密存储于 **iOS Keychain** 与 **Android Keystore（AES-256-GCM）** 中，服务端使用常量时间比对（`hmac.compare_digest`）。
 3. **远程目录浏览敏感路径屏蔽**：远程浏览项目目录时，自动屏蔽 `.ssh`、`.gnupg`、`.aws`、`.kube`、`Keychains`、`.env*`、`bridge_token` 等高危目录与凭证文件。
 4. **公开发布包零个人信息**：公开版安装包不夹带任何开发者个人证书或设备描述文件。
 
@@ -126,9 +158,9 @@
 
 ## 安装与使用指南
 
-前往 [**Releases 页面**](https://github.com/miracle09140327/GravityRemote/releases) 下载对应安装包：
+Windows 请使用[本 Fork 的源码部署步骤](#windows-deploy)。Mac、Android 和 iOS 安装包请前往[上游 Releases 页面](https://github.com/miracle09140327/GravityRemote/releases)下载。
 
-### 1. Mac 电脑端（macOS 13+，Apple Silicon & Intel 通用）
+### 1a. Mac 电脑端（macOS 13+，Apple Silicon & Intel 通用）
 1. 下载 **`GravityRemote-macOS-v1.0.0.dmg`**，双击打开并将 `GravityRemote.app` 拖入「应用程序」。
 2. 首次启动若提示“无法验证开发者”（因为开源独立包未做苹果付费公证），在「应用程序」中**按住 `Control` 键点击应用图标 → 选择「打开」**即可放行（或在终端执行 `xattr -cr /Applications/GravityRemote.app`）。
 3. 打开后会自动部署并启动后台桥接服务，弹出连接控制台；确保本机已安装并登录 **Antigravity** 桌面端。
@@ -136,9 +168,113 @@
 > **如果电脑或手机同时开了小火箭（Shadowrocket）等代理工具**：  
 > 请确保代理配置放行 `100.64.0.0/10`、`*.ts.net` 与局域网段（开启对应兼容 / 局域网分流模式），避免虚拟网卡拦截导致局域网搜不到电脑或 Tailscale 无法签发公网证书。
 
+### 1b. Windows 电脑端（Windows 10 / 11）
+
+<a id="windows-deploy"></a>
+
+#### Agent 执行步骤（Machine-Friendly）
+
+在当前用户的 Windows PowerShell 中执行。请先打开并登录 Antigravity 桌面端。下例使用默认端口 `8765`，脚本无需安装 Python 第三方包。
+
+**1. 获取源码。** 已有此 Fork 的用户直接进入仓库根目录，跳到第 2 步。首次安装从以下两种方式任选一种，在固定目录中执行，请使用尚不存在的目标目录。
+
+有 Git 时执行
+
+```powershell
+git clone --branch main https://github.com/dsavdai/GravityRemote.git
+if ($LASTEXITCODE -ne 0) { throw 'Git clone 失败，请检查网络或目标目录。' }
+Set-Location -LiteralPath .\GravityRemote
+```
+
+没有 Git 时执行
+
+```powershell
+$ErrorActionPreference = 'Stop'
+if (Test-Path -LiteralPath .\GravityRemote-main) { throw '目标目录已存在，请检查后复用。' }
+$zip = Join-Path $env:TEMP ("GravityRemote-{0}.zip" -f [guid]::NewGuid())
+try {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/dsavdai/GravityRemote/archive/refs/heads/main.zip' -OutFile $zip
+    Expand-Archive -LiteralPath $zip -DestinationPath .
+} finally {
+    Remove-Item -LiteralPath $zip -ErrorAction SilentlyContinue
+}
+Set-Location -LiteralPath .\GravityRemote-main
+```
+
+**2. 检查 Python。** 启动器跳过 Microsoft Store 的 `WindowsApps` 占位程序，依次探测指定解释器、`py -3`、PATH 和常用安装目录，验证版本和标准库。只有未找到可用解释器时才安装。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\start_bridge.ps1 -CheckPython
+if ($LASTEXITCODE -ne 0) {
+    winget install -e --id Python.Python.3.12 --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+    if ($LASTEXITCODE -ne 0) { throw 'Python 安装失败。请检查 winget，或设置 BRIDGE_PYTHON_BIN。' }
+}
+```
+
+若没有 `winget`，请安装 [Python 3.12](https://www.python.org/downloads/windows/) 或通过 `$env:BRIDGE_PYTHON_BIN` 指向现有的 `python.exe`。
+
+**3. 一键部署。** 在包含 `setup.ps1` 的目录执行
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+if ($LASTEXITCODE -ne 0) { throw '部署失败，请根据上方错误处理后重试。' }
+```
+
+脚本检查 Python，调用 Windows 自带的 .NET Framework `csc.exe` 编译 `WinBridge\GravityRemoteWin.exe`，启动或复用桥接，注册当前用户登录自启并启动托盘。仓库不分发 EXE。重复部署会复用未过期的编译产物。若 C# 源码或图标有更新且托盘正在运行，先从托盘选择「仅退出托盘」，再重新部署。
+
+| 用途 | 在命令末尾追加 |
+| --- | --- |
+| 后台启动，不打开控制台窗口 | `-Silent` |
+| 保留现有登录自启设置 | `-SkipAutoStart` 或兼容参数 `-NoAutoStart` |
+| 只检查 Python 和构建，不启动、不注册 | `-NoLaunch` |
+
+安装脚本不等待按键。退出码 `0` 表示所选步骤完成，失败返回非零值。桥接可以在 Antigravity 尚未登录时先运行，连接状态需要单独验收。
+
+**4. 验收。** 对 `http://127.0.0.1:8765/local/api/status` 和 `/console` 发起本机 GET。状态响应含有配对凭据，切勿直接打印、保存或粘贴完整 JSON。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$base = 'http://127.0.0.1:8765'
+$client = New-Object System.Net.WebClient
+$client.Proxy = $null
+$client.Encoding = [Text.Encoding]::UTF8
+try {
+    $status = $client.DownloadString("$base/local/api/status") | ConvertFrom-Json
+    $page = $client.DownloadString("$base/console")
+    $checks = [ordered]@{
+        'bridgeOnline'       = $status.bridgeOnline -eq $true
+        'antigravity.online' = $status.antigravity.online -eq $true
+        'preventSleepActive' = $status.preventSleepActive -eq $true
+        'consoleQR'          = ($page -match 'id="qrContainer"') -and ($status.lan.qrSvg -match '<svg')
+    }
+    [pscustomobject]$checks | ConvertTo-Json
+    if ($checks.Values -contains $false) { throw '验收未通过，请按下方说明排查。' }
+} finally {
+    $client.Dispose()
+    Remove-Variable status -ErrorAction SilentlyContinue
+}
+```
+
+四项应均为 `true`。最后一项检查页面容器和二维码 SVG。打开 [http://127.0.0.1:8765/console](http://127.0.0.1:8765/console) 应看到可扫描的配对二维码。若使用了 `-Silent`，可运行 `Start-Process 'http://127.0.0.1:8765/console'` 打开页面。
+
+- 连接失败时检查 `%USERPROFILE%\.gravityremote\bridge.log` 和端口占用，不要直接终止占用进程。
+- 若仅 `antigravity.online` 为 `false`，确认桌面端已登录并打开工作区，等待几秒后复检。若 `preventSleepActive` 为 `false`，检查 `BRIDGE_DISABLE_PREVENT_SLEEP` 和系统电源策略。
+
+<a id="windows-pairing"></a>
+
+#### 双击启动、托盘操作与手机配对
+
+1. 打开并登录 Antigravity 桌面端。安装 Python 3.10+，无需安装 Python 第三方包。将完整仓库解压到固定的本地目录。
+2. 双击根目录的 **启动Windows控制台.bat**。启动器优先使用现成的 `WinBridge\GravityRemoteWin.exe`，缺失时自动编译，编译不可用时通过 PowerShell 启动。请保留整个 WinBridge 文件夹。
+3. 控制台默认地址为 [http://127.0.0.1:8765/console](http://127.0.0.1:8765/console)。确认已连接 Antigravity 后，手机与电脑连接同一局域网，扫码或粘贴配对码。配对码包含访问令牌，请勿公开。局域网直连使用 HTTP，请只在可信网络上使用。
+4. 关闭窗口后，托盘和桥接继续运行。托盘右键可打开控制台、复制配对码或地址、查看日志、重启服务、仅退出托盘或停止两者。服务运行期间允许息屏并阻止自动休眠，手动睡眠和合盖电源策略仍可能中断连接。
+5. 双击启动的用户可按需点击「启用登录自启」。安装器优先为当前用户创建 `GravityRemoteBridge` 登录计划任务，权限不足时使用 HKCU Run。登录时静默启动，不弹出控制台。移动目录前请先关闭自启。
+
+如果自动发现失败，请检查 Windows 防火墙是否允许 Python 访问专用网络（TCP 8765 和 mDNS UDP 5353），也可手动配对。Clash Verge、Clash、v2rayN 等启用代理或 TUN 时，建议将 `127.0.0.1`、局域网、`100.64.0.0/10` 和 `*.ts.net` 设为直连。外网可用 [Windows 版 Tailscale](https://tailscale.com/download/windows) 登录后在控制台开启 Funnel，或配置自定义 HTTPS 地址。开启 Funnel 会使移动端接口可从公网访问，请保护好令牌。
+
 ### 2. Android 手机端（Android 8.0+）
 1. 下载 **`GravityRemote-Android-v1.0.0.apk`** 并直接安装。
-2. 确保手机与 Mac 在同一 Wi-Fi 下，打开 App → **「设置」→「新建设备」**，从「自动发现」中点选你的 Mac 并填入令牌；或者用手机相机直接扫 Mac 控制台上的二维码一键自动配对。
+2. 确保手机与电脑在同一 Wi-Fi 下，打开 App → **「设置」→「新建设备」**，从「自动发现」中点选你的电脑 并填入令牌；或者用手机相机直接扫电脑控制台上的二维码一键自动配对。
 
 ### 3. iPhone 端（iOS 27+）
 1. 本次发布的 **`GravityRemote-iOS-v1.0.0.ipa`** 为**不含任何个人签名与描述文件的纯正开源通用 IPA**（已剔除 Watch 扩展以减小体积并避免免费账号 App ID 数量受限）。
@@ -152,6 +288,41 @@
 ## 从源码自行构建
 
 如果你希望二次开发或自己动手编译全套工程：
+
+### Windows 控制台（源码模式）
+
+在仓库根目录打开 Windows PowerShell。完整步骤与可选参数见 [Agent 部署指南](#windows-deploy)。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+```
+
+也可以按需单独执行以下命令。编译脚本使用系统 .NET Framework 的 `v4.0.30319\csc.exe`，优先使用 `Framework64` 目录。重新构建前先退出托盘。
+
+```powershell
+# 单独编译并打开托盘
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\build_win_app.ps1
+.\WinBridge\GravityRemoteWin.exe
+
+# 检查 Python，或直接前台运行。后台模式可追加 -Background -OpenConsole
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\start_bridge.ps1 -CheckPython
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\start_bridge.ps1
+
+# 查看自启状态。将 status 换成 install 或 uninstall 可注册或移除自启
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\install_service.ps1 status
+# 停止本次运行，不改登录自启
+.\WinBridge\GravityRemoteWin.exe --stop
+```
+
+- 可用 `$env:BRIDGE_PYTHON_BIN` 指定解释器完整路径。脚本也探测 `py -3`、PATH、用户 Python 安装目录、`C:\Python3*` 和 Codex 运行时，跳过 WindowsApps 占位程序并验证标准库。
+- `BRIDGE_PORT` 默认为 8765，`BRIDGE_WORKSPACE` 默认为仓库目录，`BRIDGE_DATA_DIR` 默认为 `%USERPROFILE%\.gravityremote`，内含 `bridge.log`、`bridge_token` 和缓存。登录任务记录安装时的端口，其他自定义变量如需在登录后保留，请设为用户环境变量。
+- 标题自动翻译会将符合条件的英文标题发送到翻译服务并可能写回 Antigravity。可设置 `BRIDGE_DISABLE_TITLE_TRANSLATION=1` 禁用。设置 `BRIDGE_DISABLE_PREVENT_SLEEP=1` 或 `BRIDGE_DISABLE_BONJOUR=1` 可关闭对应功能。
+- 实机回归测试需要已启动的 Antigravity、现有会话和局域网。测试使用临时目录和端口 18765，关闭标题翻译，结束时清理测试进程。
+
+```powershell
+$python = powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\start_bridge.ps1 -CheckPython
+& $python .\WinBridge\test_windows.py
+```
 
 ### Mac 控制台（源码模式）
 ```bash
@@ -182,6 +353,9 @@ cd GravityRemoteAndroid
 
 ```text
 GravityRemote/
+├── setup.ps1                 # Windows 一键构建与登录自启部署
+├── 启动Windows控制台.bat       # Windows 双击启动入口
+├── WinBridge/                # Windows 桥接服务、Web 控制台、托盘和实机测试
 ├── setup.sh                  # Mac 端一键配置与后台服务安装脚本
 ├── 启动控制台.command         # Mac 源码模式下双击启动控制台入口
 ├── MacBridge/                # Mac 伴侣桥接服务（Connect-RPC / SSE / 控制台前后端 / 原生窗口壳）
@@ -194,11 +368,11 @@ GravityRemote/
 
 ---
 
-## 欢迎参与贡献（特别是 Windows 端！）
+## 欢迎参与贡献
 
 如果这个小工具刚好帮到了你，欢迎点个 **Star** 支持一下！非常欢迎各种 Issue 反馈与 Pull Request：
 
-- 🖥️ **桌面端适配 Windows**：将 `MacBridge/antigravity_bridge.py` 中的电源保活（`SetThreadExecutionState`）、自启注册（计划任务 / 启动项）及托盘控制台窗口适配到 Windows 10/11；
+- 🖥️ **桌面端兼容性**：欢迎反馈 Windows 与 macOS 不同版本、网络和代理环境下的使用体验。
 - 🌍 **多语言本地化**：补充英文等更多语言界面适配；
 - ✨ **客户端交互与特性优化**：更多视图微调与新协议特性跟进。
 

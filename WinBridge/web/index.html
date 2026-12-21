@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GravityRemote — Windows 连接中心</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部极简导航栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">
+          <img src="/assets/logo.png" alt="GravityRemote" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>GravityRemote</h1>
+            <span class="version-pill" id="versionBadge">v1.0.0</span>
+          </div>
+          <p class="brand-sub">Windows 控制台 · 连接手机与手表</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="pill-btn" id="checkUpdateBtn" type="button" title="检查 GitHub 新版本">
+          <span class="update-dot hidden" id="updateDot"></span>
+          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 3v9m0 0l-3.2-3.2M10 12l3.2-3.2M4 14.5v1a1.5 1.5 0 001.5 1.5h9a1.5 1.5 0 001.5-1.5v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="updateBtnLabel">检查更新</span>
+        </button>
+
+        <button class="icon-btn" id="themeToggleBtn" type="button" title="切换深色 / 浅色外观" aria-label="切换外观">
+          <svg class="icon" id="themeIcon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M15.8 12.6A6.5 6.5 0 017.4 4.2a6.8 6.8 0 108.4 8.4z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button class="icon-btn" id="refreshBtn" type="button" title="刷新连接状态" aria-label="刷新状态">
+          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M16.2 10a6.2 6.2 0 11-1.5-4.1M16.2 3.8v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 更新提醒横幅（仅检测到 GitHub 新版本时自然浮现） -->
+    <section class="update-banner hidden" id="updateBanner" aria-live="polite">
+      <div class="update-banner-left">
+        <div class="update-title" id="updateBannerTitle">发现新版本</div>
+        <div class="update-notes" id="updateBannerNotes"></div>
+      </div>
+      <div class="update-banner-actions">
+        <a class="primary-btn compact" id="updateDownloadLink" href="#" target="_blank" rel="noopener noreferrer">前往 GitHub 下载</a>
+        <button class="ghost-btn compact" id="dismissUpdateBtn" type="button">稍后</button>
+      </div>
+    </section>
+
+    <!-- 第一步：反重力客户端连通状态与后台保活总览条 -->
+    <section class="status-strip">
+      <div class="status-main">
+        <div class="status-group">
+          <div class="status-indicator" id="agIndicator">
+            <span class="dot" id="agDot"></span>
+            <span class="status-label" id="agStatusTitle">正在检测反重力客户端…</span>
+          </div>
+          <p class="status-desc" id="agStatusDesc">连接本机反重力桌面端后，即可在手机和手表上实时对话与查看进度。</p>
+        </div>
+
+        <div class="status-actions">
+          <button class="primary-btn compact hidden" id="openAgBtn" type="button">打开反重力</button>
+          <button class="secondary-btn compact" id="launchAgentBtn" type="button">
+            <span class="mini-dot" id="launchAgentDot"></span>
+            <span id="launchAgentLabel">启用登录自启</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="status-meta">
+        <div class="meta-item">
+          <span class="meta-key"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="currentColor"><path d="M0 0h5.5v5.5H0zM6.5 0H12v5.5H6.5zM0 6.5h5.5V12H0zM6.5 6.5H12V12H6.5z"/></svg> 当前电脑</span>
+          <span class="meta-val" id="hostNameVal">—</span>
+        </div>
+        <div class="meta-divider"></div>
+        <div class="meta-item">
+          <span class="meta-key">息屏保活</span>
+          <span class="meta-val" id="sleepVal">检测中</span>
+        </div>
+        <div class="meta-divider"></div>
+        <div class="meta-item">
+          <span class="meta-key">运行端口</span>
+          <span class="meta-val mono" id="portVal">8765</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 核心双板块：左 = 局域网直连，右 = 外网远程访问 -->
+    <main class="dual-grid">
+      <!-- 板块一：局域网直连 -->
+      <section class="panel" aria-labelledby="lanHeading">
+        <div class="panel-head">
+          <div>
+            <h2 id="lanHeading">局域网直连</h2>
+            <p class="panel-sub">同一 Wi-Fi 下零配置自动发现，延迟最低</p>
+          </div>
+          <span class="state-chip ok" id="lanStateChip">自动发现已开启</span>
+        </div>
+
+        <div class="qr-pairing-box">
+          <div class="qr-frame" id="qrContainer" aria-label="配对二维码">
+            <div class="qr-placeholder">生成中…</div>
+          </div>
+          <div class="qr-side">
+            <div class="qr-side-title">手机快速配对</div>
+            <p class="qr-side-desc">
+              用手机相机扫描左侧二维码即可直接拉起 <strong>GravityRemote</strong> 一秒完成配对；或在 App 内通过「自动发现」点选本电脑、粘贴下方一键配对码。
+            </p>
+            <button class="primary-btn full" id="copyPairingBtn" type="button">
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="7" y="7" width="9" height="9" rx="2" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M13 7V5.5A1.5 1.5 0 0011.5 4h-6A1.5 1.5 0 004 5.5v6A1.5 1.5 0 005.5 13H7" stroke="currentColor" stroke-width="1.6"/>
+              </svg>
+              <span>复制一键配对码</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-list">
+          <div class="field-row">
+            <div class="field-label">局域网地址</div>
+            <div class="field-control">
+              <code class="field-value" id="lanUrlVal">—</code>
+              <button class="tiny-btn" id="copyLanBtn" type="button">复制</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-label">访问令牌</div>
+            <div class="field-control">
+              <code class="field-value" id="tokenVal">••••••••••••••••</code>
+              <button class="tiny-btn" id="toggleTokenBtn" type="button">显示</button>
+              <button class="tiny-btn" id="copyTokenBtn" type="button">复制</button>
+              <button class="tiny-btn subtle-danger" id="rotateTokenBtn" type="button" title="更换新令牌后需重新配对手机">重置</button>
+            </div>
+          </div>
+        </div>
+
+        <ol class="steps-compact">
+          <li><span>保持电脑与手机连接同一个 Wi-Fi 网络</span></li>
+          <li><span>打开手机端 <strong>GravityRemote</strong>，进入「新建设备」自动发现并填入访问令牌</span></li>
+          <li><span>首次连上局域网后，手机会自动同步外网地址，出门自动切换</span></li>
+        </ol>
+      </section>
+
+      <!-- 板块二：外网远程访问 -->
+      <section class="panel" aria-labelledby="remoteHeading">
+        <div class="panel-head">
+          <div>
+            <h2 id="remoteHeading">外网远程访问</h2>
+            <p class="panel-sub">出门用 5G 也能加密直连，手机与手表无需装额外软件</p>
+          </div>
+          <span class="state-chip neutral" id="remoteStateChip">检测中</span>
+        </div>
+
+        <!-- 动态引导区（根据 Tailscale 检测状态自动呈现一步动作） -->
+        <div class="remote-stage-card" id="remoteStageCard">
+          <div class="stage-title" id="remoteStageTitle">正在检测外网转发状态…</div>
+          <p class="stage-desc" id="remoteStageDesc">仅需在电脑端安装 Tailscale 并开启外网转发，手机端无需安装任何 VPN 或代理客户端。</p>
+          <div class="stage-actions" id="remoteStageActions"></div>
+        </div>
+
+        <!-- 已开启公网地址展示区 -->
+        <div class="field-list hidden" id="remoteUrlBlock">
+          <div class="field-row">
+            <div class="field-label">外网加密地址</div>
+            <div class="field-control">
+              <code class="field-value" id="remoteUrlVal">—</code>
+              <button class="tiny-btn" id="copyRemoteBtn" type="button">复制</button>
+              <button class="tiny-btn" id="testRemoteBtn" type="button">测速</button>
+            </div>
+          </div>
+          <div class="remote-probe-msg hidden" id="remoteProbeMsg"></div>
+        </div>
+
+        <!-- 代理软件 / 小火箭避坑提示 -->
+        <div class="pitfall-card">
+          <div class="pitfall-head">
+            <svg class="icon amber" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 3.2l7.2 12.6a1 1 0 01-.87 1.5H3.67a1 1 0 01-.87-1.5L10 3.2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M10 8v3.6M10 14.3h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+            <span id="proxyNotice">Windows 代理与防火墙设置</span>
+          </div>
+          <ul class="pitfall-list">
+            <li>在 Clash Verge、Clash 或 v2rayN 中将局域网网段、<code>100.64.0.0/10</code> 与 <code>*.ts.net</code> 设为直连。使用 TUN 模式时也要排除这些路由。</li>
+            <li>手机搜不到电脑时，请确认两端连接同一局域网，并在 Windows 防火墙中允许 Python 通过专用网络。</li>
+          </ul>
+        </div>
+
+        <!-- 折叠式高级自定义域名 -->
+        <details class="advanced-fold" id="customUrlFold">
+          <summary>使用其他外网地址（如 Cloudflare Tunnel / 自建域名）</summary>
+          <div class="advanced-body">
+            <p class="advanced-hint">如果你已自行搭建其他穿透渠道，可把指向本机端口的 HTTPS 域名填在这里，手机连上局域网后会自动同步。</p>
+            <div class="custom-url-form">
+              <input type="url" id="customUrlInput" placeholder="例如 https://my-pc.example.com" autocomplete="off" />
+              <button class="secondary-btn compact" id="saveCustomUrlBtn" type="button">保存</button>
+              <button class="ghost-btn compact" id="clearCustomUrlBtn" type="button">清除</button>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer class="footbar">
+      <span>仅限本机 127.0.0.1 访问此控制台 · 外部网络无法读取你的配对令牌</span>
+      <a id="githubFooterLink" href="https://github.com/miracle09140327/GravityRemote" target="_blank" rel="noopener noreferrer">GitHub 开源仓库</a>
+    </footer>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

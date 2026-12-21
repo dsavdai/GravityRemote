@@ -96,6 +96,15 @@ android {
     }
 }
 
+// Robolectric's Android 16 runtime requires Java 21. Keep Gradle and app bytecode on 17.
+val androidTestLauncher = javaToolchains.launcherFor {
+    languageVersion.set(JavaLanguageVersion.of(21))
+}
+tasks.withType<Test>().configureEach {
+    javaLauncher.set(androidTestLauncher)
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

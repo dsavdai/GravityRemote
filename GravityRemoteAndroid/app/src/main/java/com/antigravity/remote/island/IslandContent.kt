@@ -29,7 +29,9 @@ internal data class IslandContent(
     val conversationId: String? = null
 ) {
     companion object {
-        val demo = from(listOf(IslandTask("1", "检查 Android 客户端的更新"), IslandTask("2", "整理项目测试报告")))
+        val demo by lazy {
+            from(listOf(IslandTask("1", "检查 Android 客户端的更新"), IslandTask("2", "整理项目测试报告")))
+        }
         val completed = IslandContent("已完成", "全部任务已完成", "点按查看任务动态")
 
         fun from(tasks: List<IslandTask>): IslandContent {

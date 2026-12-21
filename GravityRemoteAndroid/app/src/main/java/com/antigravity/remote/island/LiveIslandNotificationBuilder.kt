@@ -48,6 +48,7 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
             Intent(context, LiveIslandService::class.java).setAction(DISCONNECT), FLAGS)
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_live_island)
+            .setLargeIcon(Icon.createWithResource(context, R.drawable.antigravity_logo))
             .setContentTitle(content.title)
             .setContentText(content.body)
             .setContentIntent(open)

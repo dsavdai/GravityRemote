@@ -20,6 +20,7 @@ class LiveIslandNotificationBuilderTest {
             .getNotificationChannel(notification.channelId)
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
         assertTrue(notification.hasPromotableCharacteristics())
+        assertEquals("处理中", notification.shortCriticalText)
         assertTrue(notification.extras.getBoolean("android.requestPromotedOngoing"))
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
         assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)

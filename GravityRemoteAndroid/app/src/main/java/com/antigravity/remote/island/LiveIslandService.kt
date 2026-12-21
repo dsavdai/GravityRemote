@@ -11,10 +11,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class LiveIslandService : Service() {
+    internal companion object {
+        const val NOTIFICATION_ID = 4201
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val state by lazy { (application as AntigravityRemoteApplication).appState }
     private val island get() = state.island
@@ -37,7 +43,7 @@ class LiveIslandService : Service() {
                     }
                     try {
                         val notification = builder.build(content)
-                        startForeground(4201, notification)
+                        startForeground(NOTIFICATION_ID, notification)
                         if (Build.VERSION.SDK_INT >= 36) {
                             island.promotable = notification.hasPromotableCharacteristics()
                         }
@@ -47,7 +53,18 @@ class LiveIslandService : Service() {
                         close()
                         return@collectLatest
                     }
-                    if (content == IslandContent.demo || content == IslandContent.completed) return@collectLatest
+                    // Promotion is assigned by the system only after posting.
+                    delay(800)
+                    island.checkPostedNotification()
+                }
+            }
+            scope.launch {
+                // Updating one source must not cancel the other half of the same refresh.
+                val pollingNeeded = island.content.map {
+                    it != null && it != IslandContent.demo && it != IslandContent.completed
+                }.distinctUntilChanged()
+                pollingNeeded.collectLatest { polling ->
+                    if (!polling) return@collectLatest
                     while (isActive) {
                         delay(4000)
                         if (!state.isSceneActive) {

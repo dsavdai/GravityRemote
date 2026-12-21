@@ -338,7 +338,6 @@ fun SettingsScreen(appState: AppState) {
                 }
             }
 
-            // 3. 模型与偏好（点击默认模型呼出完整 ModelAndEffortSheet）
             SectionHeader("灵动岛 / 实时更新")
             SettingsCard { IslandSettings(appState) }
 
@@ -680,6 +679,10 @@ private fun IslandSettings(appState: AppState) {
         IslandBadge("hasPromotableCharacteristics()",
             island.promotable?.toString() ?: if (Build.VERSION.SDK_INT < 36) "需 Android 16" else "未发送",
             island.promotable)
+        if (Build.VERSION.SDK_INT >= 36) {
+            IslandBadge("系统已提升 · FLAG_PROMOTED_ONGOING",
+                island.postedAsPromoted?.toString() ?: "待检测", island.postedAsPromoted)
+        }
         if (island.paused && !island.testing) {
             TextButton(onClick = island::resume) { Text("恢复当前任务通知") }
         }

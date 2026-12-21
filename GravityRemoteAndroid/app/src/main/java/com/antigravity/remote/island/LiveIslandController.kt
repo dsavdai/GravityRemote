@@ -1,6 +1,7 @@
 package com.antigravity.remote.island
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -29,6 +30,8 @@ internal class LiveIslandController(
     var promotionAllowed by mutableStateOf<Boolean?>(null)
         private set
     var promotable by mutableStateOf<Boolean?>(null)
+    var postedAsPromoted by mutableStateOf<Boolean?>(null)
+        private set
     var testing by mutableStateOf(false)
         private set
     var paused by mutableStateOf(false)
@@ -59,6 +62,15 @@ internal class LiveIslandController(
             manager.areNotificationsEnabled() &&
             manager.getNotificationChannel(LiveIslandNotificationBuilder.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
         promotionAllowed = if (Build.VERSION.SDK_INT >= 36) manager.canPostPromotedNotifications() else null
+        if (content.value != null) checkPostedNotification()
+    }
+
+    fun checkPostedNotification() {
+        if (Build.VERSION.SDK_INT < 36) return
+        postedAsPromoted = runCatching {
+            manager.activeNotifications.firstOrNull { it.id == LiveIslandService.NOTIFICATION_ID }
+                ?.notification?.let { it.flags and Notification.FLAG_PROMOTED_ONGOING != 0 }
+        }.getOrNull()
     }
 
     private fun update(input: Input) {
@@ -129,6 +141,7 @@ internal class LiveIslandController(
     private fun stop() {
         finishJob?.cancel()
         finishJob = null
+        postedAsPromoted = null
         content.value = null
     }
 }

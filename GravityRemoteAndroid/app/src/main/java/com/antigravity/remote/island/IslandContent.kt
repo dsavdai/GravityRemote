@@ -29,10 +29,10 @@ internal data class IslandContent(
     val conversationId: String? = null
 ) {
     companion object {
-        val demo = from(listOf(IslandTask("1", "检查 Android 客户端的更新"), IslandTask("2", "整理项目测试报告")), false)
+        val demo = from(listOf(IslandTask("1", "检查 Android 客户端的更新"), IslandTask("2", "整理项目测试报告")))
         val completed = IslandContent("已完成", "全部任务已完成", "点按查看任务动态")
 
-        fun from(tasks: List<IslandTask>, includeTarget: Boolean = true): IslandContent {
+        fun from(tasks: List<IslandTask>): IslandContent {
             require(tasks.isNotEmpty())
             val waiting = tasks.filter { it.waiting }
             val visible = waiting.ifEmpty { tasks }
@@ -40,7 +40,7 @@ internal data class IslandContent(
                 chip = if (waiting.isEmpty()) "处理中" else "待确认",
                 title = if (waiting.isEmpty()) "${tasks.size} 个任务正在运行" else "${waiting.size} 个任务等待确认",
                 body = visible.take(3).joinToString("\n") { displayLine(it.title) },
-                conversationId = tasks.singleOrNull()?.id?.takeIf { includeTarget }
+                conversationId = tasks.singleOrNull()?.id
             )
         }
 

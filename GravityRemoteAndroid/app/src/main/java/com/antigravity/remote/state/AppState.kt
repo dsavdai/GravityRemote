@@ -2690,42 +2690,9 @@ class AppState(private val context: Context) {
                 return
             }
 
-            "focus_update" -> {
-                val ft = event.text?.trim()
-                if (!ft.isNullOrEmpty()) {
-                    mutateMessage(conversationId, assistantMessageId) { msg ->
-                        msg.copy(focusText = ft, isWorkingPlaceholder = true)
-                    }
-                }
-                return
-            }
-
-            "plan_update" -> {
-                val steps = event.planSteps
-                if (!steps.isNullOrEmpty()) {
-                    mutateMessage(conversationId, assistantMessageId) { msg ->
-                        val segs = msg.timelineSegments.toMutableList()
-                        val pIdx = segs.indexOfFirst { it.kind == "plan" }
-                        if (pIdx >= 0) {
-                            segs[pIdx] = segs[pIdx].copy(planSteps = steps, completedAt = now)
-                        } else {
-                            segs.add(
-                                ChatTimelineSegment(
-                                    id = "seg-plan-live",
-                                    kind = "plan",
-                                    planSteps = steps,
-                                    stepIndex = event.stepIndex,
-                                    createdAt = now,
-                                    completedAt = now
-                                )
-                            )
-                        }
-                        msg.copy(
-                            isWorkingPlaceholder = false,
-                            planSteps = steps,
-                            timelineSegments = segs
-                        )
-                    }
+            "focus_update", "plan_update", "artifact_update" -> {
+                mutateMessage(conversationId, assistantMessageId) { msg ->
+                    applyStreamSnapshot(msg, event, now)
                 }
                 return
             }
@@ -3129,25 +3096,6 @@ class AppState(private val context: Context) {
                     }
                 }
 
-                "artifact_update" -> {
-                    val artId = event.artifactId ?: UUID.randomUUID().toString()
-                    val artifact = ArtifactItem(
-                        id = artId,
-                        title = event.artifactTitle ?: "文档产物",
-                        kind = event.artifactKind ?: "markdown",
-                        content = event.artifactContent ?: event.text.orEmpty(),
-                        summary = event.artifactSummary,
-                        fileUri = event.fileUri,
-                        userFacing = true,
-                        requestFeedback = event.requestFeedback,
-                        updatedAt = now
-                    )
-                    val list = msg.artifacts.toMutableList()
-                    val idx = list.indexOfFirst { it.id == artId }
-                    if (idx >= 0) list[idx] = artifact else list.add(artifact)
-                    msg.copy(isWorkingPlaceholder = false, artifacts = list)
-                }
-
                 "error" -> {
                     val errText = event.error ?: "流式传输发生异常"
                     val segs = if (msg.timelineSegments.any { it.kind == "error" && it.text == errText }) {
@@ -3241,10 +3189,13 @@ class AppState(private val context: Context) {
         messageId: String,
         transform: (ChatMessage) -> ChatMessage
     ) {
-        val list = messagesByConversation[conversationId]?.toMutableList() ?: return
-        val idx = list.indexOfFirst { it.id == messageId }
+        val messages = messagesByConversation[conversationId] ?: return
+        val idx = messages.indexOfFirst { it.id == messageId }
         if (idx < 0) return
-        list[idx] = transform(list[idx])
+        val updated = transform(messages[idx])
+        if (updated === messages[idx]) return
+        val list = messages.toMutableList()
+        list[idx] = updated
         messagesByConversation = messagesByConversation + (conversationId to list)
     }
 
@@ -3690,6 +3641,61 @@ class AppState(private val context: Context) {
     }
 
     companion object {
+        // Replayed snapshots must preserve message identity and display timestamps.
+        internal fun applyStreamSnapshot(
+            msg: ChatMessage,
+            event: StreamEventPayload,
+            now: Long
+        ): ChatMessage {
+            return when (event.type) {
+                "focus_update" -> {
+                    val text = event.text?.trim().orEmpty()
+                    if (text.isEmpty() || (msg.focusText == text && msg.isWorkingPlaceholder)) return msg
+                    msg.copy(focusText = text, isWorkingPlaceholder = true)
+                }
+
+                "plan_update" -> {
+                    val steps = event.planSteps
+                    if (steps.isNullOrEmpty()) return msg
+                    val idx = msg.timelineSegments.indexOfFirst { it.kind == "plan" }
+                    val existing = msg.timelineSegments.getOrNull(idx)
+                    val previousIndex = existing?.stepIndex
+                    if (event.stepIndex != null && previousIndex != null && event.stepIndex < previousIndex) return msg
+                    if (msg.planSteps == steps && existing?.planSteps == steps && !msg.isWorkingPlaceholder) return msg
+
+                    val segment = (existing ?: ChatTimelineSegment(
+                        id = "seg-plan-live", kind = "plan", createdAt = now
+                    )).copy(planSteps = steps, stepIndex = event.stepIndex ?: previousIndex, completedAt = now)
+                    val segments = msg.timelineSegments.toMutableList()
+                    if (idx >= 0) segments[idx] = segment else segments.add(segment)
+                    msg.copy(isWorkingPlaceholder = false, planSteps = steps, timelineSegments = segments)
+                }
+
+                "artifact_update" -> {
+                    val artId = event.artifactId ?: event.fileUri ?: UUID.randomUUID().toString()
+                    val idx = msg.artifacts.indexOfFirst { it.id == artId }
+                    val existing = msg.artifacts.getOrNull(idx)
+                    val artifact = ArtifactItem(
+                        id = artId,
+                        title = event.artifactTitle ?: "文档产物",
+                        kind = event.artifactKind ?: "markdown",
+                        content = event.artifactContent ?: event.text.orEmpty(),
+                        summary = event.artifactSummary,
+                        fileUri = event.fileUri,
+                        userFacing = true,
+                        requestFeedback = event.requestFeedback,
+                        updatedAt = existing?.updatedAt ?: now
+                    )
+                    if (artifact == existing) return msg
+                    val list = msg.artifacts.toMutableList()
+                    if (idx >= 0) list[idx] = artifact.copy(updatedAt = now) else list.add(artifact)
+                    msg.copy(isWorkingPlaceholder = false, artifacts = list)
+                }
+
+                else -> msg
+            }
+        }
+
         private const val PREFS_NAME = "antigravity_remote_prefs_v1"
         private const val KEY_PREFERENCES = "preferences.v3"
         private const val KEY_HOSTS = "hosts.v2"

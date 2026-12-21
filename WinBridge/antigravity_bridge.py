@@ -6903,12 +6903,11 @@ class StreamRunManager:
         turn_response_order: list[int] = []
         thinking_closed: set[int] = set()
         step_tool_state: dict[str, str] = {}
-        seen_artifacts: dict[str, float] = {}
-        last_plan_sig: str = ""
-        last_focus_text: str = ""
-        seen_user_steps: set[int] = set()
+        seen_artifacts: dict[str, tuple[Any, ...]] = {}
+        last_plan_sidx = last_focus_sidx = -1
+        last_plan_sig = last_focus_text = ""
+        last_user_sidx = -1
         seen_checkpoints: dict[int, str] = {}
-        first_user_step_seen: int | None = None
         has_emitted_text = False
         last_text_sidx: int | None = None
 
@@ -6935,9 +6934,60 @@ class StreamRunManager:
             return ex
 
         def process_tail_steps(tail_steps: list[dict[str, Any]], base_offset: int) -> tuple[bool, bool]:
-            nonlocal has_emitted_text, last_text_sidx, first_user_step_seen, last_plan_sig, last_focus_text
+            nonlocal has_emitted_text, last_text_sidx, last_user_sidx, last_plan_sig, last_focus_text
             saw_any = bool(tail_steps)
             any_active = False
+            pending_plan: tuple[int, list[dict[str, str]]] | None = None
+            pending_focus: tuple[int, str] | None = None
+            pending_artifacts: dict[str, tuple[int, dict[str, Any]]] = {}
+
+            def flush_updates() -> None:
+                nonlocal pending_plan, pending_focus
+                nonlocal last_plan_sidx, last_plan_sig, last_focus_sidx, last_focus_text
+                # 每次轮询都会重扫整个尾部。仅发送本回合最新快照，内容相同也推进索引。
+                events: list[dict[str, Any]] = []
+                if pending_plan is not None:
+                    index, steps = pending_plan
+                    if index >= last_plan_sidx:
+                        last_plan_sidx = index
+                        sig = json.dumps(steps, ensure_ascii=False, sort_keys=True)
+                        if sig != last_plan_sig:
+                            last_plan_sig = sig
+                            events.append({"type": "plan_update", "stepIndex": index, "planSteps": steps})
+                    pending_plan = None
+                if pending_focus is not None:
+                    index, text = pending_focus
+                    if index >= last_focus_sidx:
+                        last_focus_sidx = index
+                        if text != last_focus_text:
+                            last_focus_text = text
+                            events.append({"type": "focus_update", "stepIndex": index, "text": text})
+                    pending_focus = None
+                for key, (index, item) in pending_artifacts.items():
+                    prev = seen_artifacts.get(key)
+                    if prev is not None and index < prev[0]:
+                        continue
+                    signature = (
+                        index, item["updatedAt"], item["title"], item["kind"], item["summary"],
+                        item["requestFeedback"], hashlib.sha256(item["content"].encode("utf-8")).digest(),
+                    )
+                    if signature == prev:
+                        continue
+                    seen_artifacts[key] = signature
+                    events.append({
+                        "type": "artifact_update",
+                        "stepIndex": index,
+                        "artifactId": item["id"],
+                        "artifactTitle": item["title"],
+                        "artifactKind": item["kind"],
+                        "artifactContent": item["content"],
+                        "artifactSummary": item["summary"],
+                        "fileUri": item["fileUri"],
+                        "requestFeedback": item["requestFeedback"],
+                    })
+                pending_artifacts.clear()
+                for event in sorted(events, key=lambda e: e["stepIndex"]):
+                    session.emit(event)
 
             for idx, step in enumerate(tail_steps):
                 if not isinstance(step, dict):
@@ -6949,12 +6999,14 @@ class StreamRunManager:
                     any_active = True
 
                 if stype == "CORTEX_STEP_TYPE_USER_INPUT":
-                    if first_user_step_seen is None:
-                        first_user_step_seen = sidx
-                        seen_user_steps.add(sidx)
+                    if last_user_sidx < 0:
+                        last_user_sidx = sidx
                         continue
-                    if sidx not in seen_user_steps:
-                        seen_user_steps.add(sidx)
+                    if sidx > last_user_sidx:
+                        flush_updates()
+                        last_user_sidx = sidx
+                        last_plan_sig = last_focus_text = ""
+                        seen_artifacts.clear()
                         user_text = _extract_step_user_text(step) or ""
                         ui = step.get("userInput") or {}
                         meta = step.get("metadata") or {}
@@ -7070,37 +7122,21 @@ class StreamRunManager:
 
                 if stype == "CORTEX_STEP_TYPE_GENERIC":
                     g_tool, g_plan, g_focus = _extract_generic_step_info(step, sidx, conv_id)
-                    if g_plan:
-                        sig = json.dumps(g_plan, ensure_ascii=False)
-                        if sig != last_plan_sig:
-                            last_plan_sig = sig
-                            session.emit({"type": "plan_update", "planSteps": g_plan})
-                    if g_focus and g_focus != last_focus_text:
-                        last_focus_text = g_focus
-                        session.emit({"type": "focus_update", "text": g_focus})
+                    # 已结束回合的快照不能落到当前助手消息上。
+                    if sidx > last_user_sidx:
+                        if g_plan:
+                            pending_plan = (sidx, g_plan)
+                        if g_focus:
+                            pending_focus = (sidx, g_focus)
                     if g_tool is None:
                         continue
                     tool_info = g_tool
                 elif stype not in NON_TOOL_STEP_TYPES:
-                    if stype == "CORTEX_STEP_TYPE_CODE_ACTION":
-                        art = _extract_artifact_from_code_action(step, sidx, conv_id, fallback_ts=time.time())
+                    if stype == "CORTEX_STEP_TYPE_CODE_ACTION" and sidx > last_user_sidx:
+                        art = _extract_artifact_from_code_action(step, sidx, conv_id, fallback_ts=0.0)
                         if art is not None:
                             akey = art.get("fileUri") or art["id"]
-                            uts = float(art.get("updatedAt") or 0.0)
-                            if seen_artifacts.get(akey) != uts:
-                                seen_artifacts[akey] = uts
-                                session.emit(
-                                    {
-                                        "type": "artifact_update",
-                                        "artifactId": art["id"],
-                                        "artifactTitle": art["title"],
-                                        "artifactKind": art["kind"],
-                                        "artifactContent": art["content"],
-                                        "artifactSummary": art.get("summary") or "",
-                                        "fileUri": art.get("fileUri"),
-                                        "requestFeedback": bool(art.get("requestFeedback")),
-                                    }
-                                )
+                            pending_artifacts[akey] = (sidx, art)
                     tool_info = _extract_tool_info_from_step(step, sidx, conv_id)
                     if tool_info is None:
                         continue
@@ -7136,6 +7172,7 @@ class StreamRunManager:
                     session.emit(res_ev)
                     step_tool_state[tid] = tstatus
 
+            flush_updates()
             return saw_any, any_active
 
         try:

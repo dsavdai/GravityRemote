@@ -1,5 +1,12 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.material3.MaterialTheme
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -166,13 +173,13 @@ fun MorphingComposerBar(
     }
 
     // 统一输入框按钮几何体系：上排主按钮 36dp 正圆，下排工具按钮统一 32dp 全胶囊（CircleShape）
-    val primaryActionButtonSize = 36.dp
-    val primaryActionIconSize = 18.dp
-    val toolbarButtonHeight = 32.dp
+    val primaryActionButtonSize = 48.dp
+    val primaryActionIconSize = 24.dp
+    val toolbarButtonHeight = 48.dp
     val toolbarButtonShape = CircleShape
-    val toolbarIconSize = 14.dp
-    val toolbarHorizontalPadding = 9.dp
-    val toolbarItemSpacing = 4.5.dp
+    val toolbarIconSize = 18.dp
+    val toolbarHorizontalPadding = 12.dp
+    val toolbarItemSpacing = 6.dp
 
     fun handlePickedUris(uris: List<Uri>, preferImage: Boolean) {
         if (uris.isEmpty() || onAttachmentsChange == null) return
@@ -248,22 +255,20 @@ fun MorphingComposerBar(
         }
 
         // 24dp 圆角饱满一体化输入盒
-        val composerShape = RoundedCornerShape(24.dp)
+        val corner by animateDpAsState(
+            if (text.contains('\n') || attachments.isNotEmpty()) 20.dp else 32.dp,
+            ExpressiveMotion.spatial(), label = "composer corners"
+        )
+        val composerShape = RoundedCornerShape(corner)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = if (tokens.isDark) 8.dp else 5.dp,
-                    shape = composerShape,
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = if (tokens.isDark) 0.28f else 0.10f),
-                    spotColor = Color.Black.copy(alpha = if (tokens.isDark) 0.28f else 0.10f)
-                )
+                .shadow(4.dp, composerShape, clip = false)
                 .clip(composerShape)
                 .background(tokens.composerSurface)
                 .border(0.8.dp, tokens.composerBorder, composerShape)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             // 附件错误条
             if (!attachmentError.isNullOrBlank()) {
@@ -293,8 +298,8 @@ fun MorphingComposerBar(
                         contentDescription = "关闭提示",
                         tint = tokens.secondaryText,
                         modifier = Modifier
-                            .size(15.dp)
-                            .clickable { attachmentError = null }
+                            .size(48.dp)
+                            .clickable { attachmentError = null }.padding(14.dp)
                     )
                 }
             }
@@ -319,14 +324,14 @@ fun MorphingComposerBar(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 38.dp)
-                        .padding(start = 6.dp, top = 7.dp, bottom = 7.dp),
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(start = 8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (text.isEmpty()) {
                         Text(
                             text = placeholder,
-                            fontSize = 15.5.sp,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = tokens.tertiaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -340,15 +345,13 @@ fun MorphingComposerBar(
                                 showSlashDeck = true
                             }
                         },
-                        textStyle = TextStyle(
-                            color = tokens.primaryText,
-                            fontSize = 16.sp,
-                            lineHeight = 22.sp
-                        ),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.primaryText),
                         maxLines = 6,
                         cursorBrush = SolidColor(tokens.accentColor),
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth().heightIn(min = 48.dp)
+                        .semantics { contentDescription = placeholder }
+                        .padding(vertical = 12.dp)
                             .focusRequester(focusRequester)
                     )
                 }
@@ -364,14 +367,14 @@ fun MorphingComposerBar(
                             modifier = Modifier
                                 .size(primaryActionButtonSize)
                                 .clip(CircleShape)
-                                .background(AntigravityColors.DangerRed.copy(alpha = 0.14f))
+                                .background(MaterialTheme.colorScheme.errorContainer)
                                 .clickable { onStop() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Stop,
                                 contentDescription = "停止生成",
-                                tint = AntigravityColors.DangerRed,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(primaryActionIconSize)
                             )
                         }
@@ -394,21 +397,22 @@ fun MorphingComposerBar(
                 } else {
                     val sendEnabled = isStreaming || canSend
                     val actionBg = when {
-                        isStreaming -> AntigravityColors.DangerRed
+                        isStreaming -> MaterialTheme.colorScheme.error
                         canSend -> tokens.primaryActionBg
                         else -> tokens.subtleFill
                     }
                     val actionTint = when {
-                        isStreaming -> Color.White
+                        isStreaming -> MaterialTheme.colorScheme.onError
                         canSend -> tokens.primaryActionContent
                         else -> tokens.tertiaryText
                     }
+                    val actionColor by animateColorAsState(actionBg, ExpressiveMotion.effects(), label = "send fill")
                     Box(
                         modifier = Modifier
                             .padding(bottom = 1.dp)
                             .size(primaryActionButtonSize)
                             .clip(CircleShape)
-                            .background(actionBg)
+                            .background(actionColor)
                             .clickable(enabled = sendEnabled) {
                                 if (isStreaming) onStop() else onSend()
                             },
@@ -427,7 +431,7 @@ fun MorphingComposerBar(
             // 下排工具栏（弹性自适应单行，杜绝横向滚动边界硬切右侧圆角）：每个按钮始终保持完整封闭的圆形/胶囊轮廓
             val hasProjectPill = !selectedProjectName.isNullOrBlank() && onTapProjectSelector != null
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -488,13 +492,14 @@ fun MorphingComposerBar(
                             if (showSlashDeck) tokens.accentSubtleBg
                             else tokens.subtleFill
                         )
-                        .clickable { showSlashDeck = !showSlashDeck },
+                        .semantics { contentDescription = if (showSlashDeck) "??????" else "??????" }
+                            .clickable { showSlashDeck = !showSlashDeck },
                     contentAlignment = Alignment.Center
                 ) {
                     if (showSlashDeck) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "关闭指令菜单",
+                            contentDescription = null,
                             tint = tokens.accentColor,
                             modifier = Modifier.size(15.dp)
                         )
@@ -512,10 +517,10 @@ fun MorphingComposerBar(
                 if (hasProjectPill) {
                     Row(
                         modifier = Modifier
-                            .weight(1.05f, fill = false)
-                            .height(toolbarButtonHeight)
+                            .widthIn(min = 48.dp, max = 144.dp)
+                            .heightIn(min = toolbarButtonHeight)
                             .clip(toolbarButtonShape)
-                            .background(tokens.accentSubtleBg)
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
                             .clickable(onClick = onTapProjectSelector!!)
                             .padding(horizontal = toolbarHorizontalPadding),
                         verticalAlignment = Alignment.CenterVertically,
@@ -524,14 +529,14 @@ fun MorphingComposerBar(
                         Icon(
                             imageVector = Icons.Rounded.Folder,
                             contentDescription = null,
-                            tint = tokens.accentColor,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(toolbarIconSize)
                         )
                         Text(
                             text = selectedProjectName!!,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = tokens.accentColor,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -541,11 +546,11 @@ fun MorphingComposerBar(
                 // 模型 + 思考强度胶囊（保证右侧完整圆角，极窄屏仅在内部温和省略模型名）
                 Row(
                     modifier = Modifier
-                        .weight(if (hasProjectPill) 1.35f else 1.0f, fill = false)
-                        .height(toolbarButtonHeight)
+                        .widthIn(min = 48.dp, max = 212.dp)
+                        .heightIn(min = toolbarButtonHeight)
                         .clip(toolbarButtonShape)
-                        .background(tokens.subtleFill)
-                        .clickable { showModelSheet = true }
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                        .clickable(onClickLabel = "?????????") { showModelSheet = true }
                         .padding(horizontal = toolbarHorizontalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(toolbarItemSpacing)
@@ -596,10 +601,10 @@ fun MorphingComposerBar(
                 if (showContextButton) {
                     Row(
                         modifier = Modifier
-                            .height(toolbarButtonHeight)
+                            .heightIn(min = toolbarButtonHeight)
                             .clip(toolbarButtonShape)
                             .background(tokens.subtleFill)
-                            .clickable {
+                            .clickable(onClickLabel = "?????") {
                                 onOpenContextSheet?.invoke()
                                 showContextSheet = true
                             }
@@ -752,17 +757,17 @@ private fun PendingAttachmentsStrip(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .clickable { onRemove(att.id) },
+                        .size(48.dp)
+                        .clickable { onRemove(att.id) }.padding(12.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.inverseSurface),
+
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "移除附件",
-                        tint = Color.White,
-                        modifier = Modifier.size(11.dp)
+                        tint = MaterialTheme.colorScheme.inverseOnSurface,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

@@ -1,5 +1,9 @@
 package com.antigravity.remote.ui.components
 
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -294,8 +298,8 @@ fun DesktopUserMessageRow(
     var expandedLongText by remember(message.id) { mutableStateOf(false) }
 
     val bubbleBg = tokens.userBubbleBg
-    val bubbleBorder = tokens.userBubbleBorder
-    val bubbleShape = RoundedCornerShape(16.dp)
+
+    val bubbleShape = RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -354,7 +358,7 @@ fun DesktopUserMessageRow(
                             .padding(end = 8.dp)
                             .clip(CircleShape)
                             .background(AntigravityColors.DangerRed.copy(alpha = 0.12f))
-                            .clickable(enabled = onRetry != null) { onRetry?.invoke() }
+                            .heightIn(min = 48.dp).clickable(enabled = onRetry != null) { onRetry?.invoke() }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -404,28 +408,22 @@ fun DesktopUserMessageRow(
                     Column(
                         modifier = Modifier
                             .widthIn(max = 310.dp)
-                            .shadow(
-                                elevation = if (tokens.isDark) 3.dp else 2.dp,
-                                shape = bubbleShape,
-                                clip = false,
-                                ambientColor = Color.Black.copy(alpha = 0.12f),
-                                spotColor = Color.Black.copy(alpha = 0.12f)
-                            )
+
                             .clip(bubbleShape)
                             .background(bubbleBg)
-                            .border(0.75.dp, bubbleBorder, bubbleShape)
+
                             .combinedClickable(
-                                onClick = {},
+                                onClick = { showMenu = true },
+                        onLongClickLabel = "????",
                                 onLongClick = { showMenu = true }
                             )
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             text = message.content,
-                            fontSize = 15.sp,
-                            lineHeight = 21.5.sp,
-                            color = tokens.primaryText,
+                            style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                             maxLines = if (isLongText && !expandedLongText) 7 else Int.MAX_VALUE,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -434,8 +432,8 @@ fun DesktopUserMessageRow(
                                 text = if (expandedLongText) "收起" else "展开全文",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AntigravityColors.BrandBlue,
-                                modifier = Modifier.clickable { expandedLongText = !expandedLongText }
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.heightIn(min = 48.dp).clickable { expandedLongText = !expandedLongText }
                             )
                         }
                     }
@@ -565,31 +563,32 @@ fun DesktopPlanStepsCard(
     }
     val progress by animateFloatAsState(
         targetValue = rawFraction,
-        animationSpec = tween(320),
+        animationSpec = ExpressiveMotion.effects(),
         label = "plan_progress"
     )
     val chevronRot by animateFloatAsState(
         targetValue = if (effectiveExpanded) 90f else 0f,
-        animationSpec = tween(220),
+        animationSpec = ExpressiveMotion.fastSpatial(),
         label = "plan_chevron"
     )
 
-    val cardBg = tokens.cardSurface
-    val shape = RoundedCornerShape(15.dp)
+    val cardBg = MaterialTheme.colorScheme.surfaceContainer
+    val shape = MaterialTheme.shapes.extraLarge
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = if (tokens.isDark) 4.dp else 2.dp, shape = shape, clip = false)
+
             .clip(shape)
             .background(cardBg)
-            .border(0.75.dp, tokens.cardBorder, shape)
-            .padding(12.dp),
+
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth().heightIn(min = 48.dp)
+                .semantics { stateDescription = if (effectiveExpanded) "???" else "???" }
                 .clickable {
                     isExpanded = !isExpanded
                 },
@@ -601,7 +600,7 @@ fun DesktopPlanStepsCard(
                     .size(26.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(
-                        (if (allCompleted) Color(0xFF63984F) else AntigravityColors.BrandBlue)
+                        (if (allCompleted) tokens.successText else tokens.accentColor)
                             .copy(alpha = 0.14f)
                     ),
                 contentAlignment = Alignment.Center
@@ -609,7 +608,7 @@ fun DesktopPlanStepsCard(
                 Icon(
                     imageVector = Icons.Rounded.TaskAlt,
                     contentDescription = null,
-                    tint = if (allCompleted) Color(0xFF63984F) else AntigravityColors.BrandBlue,
+                    tint = if (allCompleted) tokens.successText else tokens.accentColor,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -637,11 +636,11 @@ fun DesktopPlanStepsCard(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace,
-                color = if (allCompleted) Color(0xFF63984F) else AntigravityColors.BrandBlue,
+                color = if (allCompleted) tokens.successText else tokens.accentColor,
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(
-                        (if (allCompleted) Color(0xFF63984F) else AntigravityColors.BrandBlue)
+                        (if (allCompleted) tokens.successText else tokens.accentColor)
                             .copy(alpha = 0.12f)
                     )
                     .padding(horizontal = 8.dp, vertical = 2.5.dp)
@@ -661,7 +660,7 @@ fun DesktopPlanStepsCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(3.5.dp)
+                .height(6.dp)
                 .clip(CircleShape)
                 .background(tokens.subtleFill)
         ) {
@@ -670,14 +669,14 @@ fun DesktopPlanStepsCard(
                     .fillMaxWidth(progress)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(if (allCompleted) Color(0xFF63984F) else AntigravityColors.BrandBlue)
+                    .background(if (allCompleted) tokens.successText else tokens.accentColor)
             )
         }
 
         AnimatedVisibility(
             visible = effectiveExpanded,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
+            enter = fadeIn(ExpressiveMotion.effects()) + expandVertically(animationSpec = ExpressiveMotion.spatial()),
+            exit = fadeOut(ExpressiveMotion.effects()) + shrinkVertically(animationSpec = ExpressiveMotion.spatial())
         ) {
             Column(
                 modifier = Modifier
@@ -699,7 +698,7 @@ fun DesktopPlanStepsCard(
                             .height(IntrinsicSize.Min)
                             .clip(RoundedCornerShape(9.dp))
                             .background(
-                                if (isActive) AntigravityColors.BrandBlue.copy(alpha = if (tokens.isDark) 0.12f else 0.08f)
+                                if (isActive) tokens.accentColor.copy(alpha = if (tokens.isDark) 0.12f else 0.08f)
                                 else Color.Transparent
                             )
                             .padding(horizontal = 6.dp, vertical = 5.dp),
@@ -720,23 +719,23 @@ fun DesktopPlanStepsCard(
                                     isDone -> Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = Color(0xFF63984F),
+                                        tint = tokens.successText,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     isActive && isRunning && (activePulseStepIndex == null || activePulseStepIndex == idx) -> LivePulseDot(
-                                        color = AntigravityColors.BrandBlue,
+                                        color = tokens.accentColor,
                                         size = 6.dp
                                     )
                                     isActive -> Box(
                                         modifier = Modifier
                                             .size(11.dp)
                                             .clip(CircleShape)
-                                            .border(2.dp, AntigravityColors.BrandBlue, CircleShape)
+                                            .border(2.dp, tokens.accentColor, CircleShape)
                                     )
                                     isFailed -> Icon(
                                         imageVector = Icons.Rounded.Cancel,
                                         contentDescription = null,
-                                        tint = Color(0xFFDE5555),
+                                        tint = tokens.dangerText,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     isSkipped -> Icon(
@@ -760,7 +759,7 @@ fun DesktopPlanStepsCard(
                                         .weight(1f)
                                         .padding(top = 2.dp)
                                         .background(
-                                            if (isDone) Color(0xFF63984F).copy(alpha = 0.45f)
+                                            if (isDone) tokens.successText.copy(alpha = 0.45f)
                                             else tokens.cardBorder
                                         )
                                 )
@@ -775,7 +774,7 @@ fun DesktopPlanStepsCard(
                             color = when {
                                 isSkipped -> tokens.tertiaryText
                                 isDone -> tokens.secondaryText
-                                isFailed -> Color(0xFFDE5555)
+                                isFailed -> tokens.dangerText
                                 else -> tokens.primaryText
                             },
                             textDecoration = if (isSkipped) TextDecoration.LineThrough else TextDecoration.None,
@@ -787,10 +786,10 @@ fun DesktopPlanStepsCard(
                                 text = "进行中",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AntigravityColors.BrandBlue,
+                                color = tokens.accentColor,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(AntigravityColors.BrandBlue.copy(alpha = 0.14f))
+                                    .background(tokens.accentColor.copy(alpha = 0.14f))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -1309,7 +1308,7 @@ private fun WorkedForCollapsibleView(
 
     val arrowRot by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
-        animationSpec = tween(200),
+        animationSpec = ExpressiveMotion.fastSpatial(),
         label = "worked_arrow"
     )
     val hasActivePulseInside = activeToolPulseId != null || activeThinkingPulseId != null
@@ -1320,9 +1319,11 @@ private fun WorkedForCollapsibleView(
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .semantics { stateDescription = if (expanded) "???" else "???" }
                 .clickable { expanded = !expanded }
-                .padding(vertical = 3.dp, horizontal = 2.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1439,9 +1440,11 @@ private fun CollapsibleThinkingBlock(
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(7.dp))
+                .fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .semantics { stateDescription = if (expanded) "???" else "???" }
                 .clickable(enabled = hasBody) { expanded = !expanded }
-                .padding(vertical = 2.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1546,9 +1549,11 @@ private fun CollapsibleToolGroupBlock(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(7.dp))
+                .fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .semantics { stateDescription = if (expanded) "???" else "???" }
                 .clickable { expanded = !expanded }
-                .padding(vertical = 2.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1648,7 +1653,7 @@ private fun DesktopToolStepRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .then(if (hasDetails) Modifier.clickable { detailExpanded = !detailExpanded } else Modifier)
+                .then(if (hasDetails) Modifier.heightIn(min = 48.dp).clickable { detailExpanded = !detailExpanded } else Modifier)
                 .padding(vertical = 2.5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1716,7 +1721,7 @@ private fun DesktopToolStepRow(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(AntigravityColors.BrandBlue.copy(alpha = 0.13f))
-                            .clickable { onOpenSubagent(tool.subagentConversationId, subTitle) }
+                            .heightIn(min = 48.dp).clickable { onOpenSubagent(tool.subagentConversationId, subTitle) }
                             .padding(horizontal = 7.dp, vertical = 2.5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1763,7 +1768,7 @@ private fun DesktopToolStepRow(
                         .clip(RoundedCornerShape(6.dp))
                         .background(tokens.subtleFill)
                         .then(
-                            if (tool.stepIndex != null) Modifier.clickable { onOpenStepDiff(tool) } else Modifier
+                            if (tool.stepIndex != null) Modifier.heightIn(min = 48.dp).clickable { onOpenStepDiff(tool) } else Modifier
                         )
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1881,7 +1886,7 @@ private fun DesktopToolStepRow(
                             contentDescription = "复制参数",
                             tint = if (copiedArgs) AntigravityColors.OnlineGreen else tokens.tertiaryText,
                             modifier = Modifier
-                                .size(15.dp)
+                                .size(48.dp)
                                 .clickable {
                                     clipboard.setText(AnnotatedString(tool.arguments))
                                     copiedArgs = true
@@ -1889,7 +1894,7 @@ private fun DesktopToolStepRow(
                                         delay(1500L)
                                         copiedArgs = false
                                     }
-                                }
+                                }.padding(14.dp)
                         )
                     }
                 }
@@ -2029,7 +2034,7 @@ fun ChangedFilesSummaryView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded }
+                .heightIn(min = 48.dp).clickable { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2081,7 +2086,7 @@ fun ChangedFilesSummaryView(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(AntigravityColors.BrandBlue.copy(alpha = 0.13f))
-                    .clickable(onClick = onReviewAll)
+                    .heightIn(min = 48.dp).clickable(onClick = onReviewAll)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
@@ -2093,7 +2098,7 @@ fun ChangedFilesSummaryView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onReviewFile(file.uri) }
+                            .heightIn(min = 48.dp).clickable { onReviewFile(file.uri) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2177,7 +2182,7 @@ private fun DesktopAssistantToolbar(
             contentDescription = "复制回复",
             tint = if (copied) AntigravityColors.OnlineGreen else tokens.tertiaryText,
             modifier = Modifier
-                .size(16.dp)
+                .size(48.dp)
                 .clickable {
                     clipboard.setText(AnnotatedString(copyText))
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -2186,7 +2191,7 @@ private fun DesktopAssistantToolbar(
                         delay(1500L)
                         copied = false
                     }
-                }
+                }.padding(14.dp)
         )
 
         Icon(
@@ -2194,14 +2199,14 @@ private fun DesktopAssistantToolbar(
             contentDescription = "分享回复",
             tint = tokens.tertiaryText,
             modifier = Modifier
-                .size(16.dp)
+                .size(48.dp)
                 .clickable {
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, copyText)
                     }
                     context.startActivity(Intent.createChooser(sendIntent, "分享内容"))
-                }
+                }.padding(14.dp)
         )
 
         if (timeSpanLabel.isNotEmpty()) {

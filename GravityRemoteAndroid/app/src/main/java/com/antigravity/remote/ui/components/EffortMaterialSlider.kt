@@ -1,5 +1,18 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -97,6 +110,7 @@ fun EffortMaterialSlider(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSurfaceTokens.current
+    val colors = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
 
@@ -112,7 +126,7 @@ fun EffortMaterialSlider(
 
     val animatedProgress by animateFloatAsState(
         targetValue = dragProgress ?: snappedProgress,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = 460f),
+        animationSpec = ExpressiveMotion.spatial(),
         label = "effort_progress"
     )
     val progress = (dragProgress ?: animatedProgress).coerceIn(0f, 1f)
@@ -146,10 +160,10 @@ fun EffortMaterialSlider(
         }
     }
 
-    val knobSize = 28.dp
+    val knobSize = 32.dp
     val knobScale by animateFloatAsState(
         targetValue = if (isDragging) 1.08f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+        animationSpec = ExpressiveMotion.fastSpatial(),
         label = "knob_scale"
     )
 
@@ -160,7 +174,7 @@ fun EffortMaterialSlider(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(knobSize)
+                .height(48.dp)
         ) {
             val trackWidthPx = with(density) { maxWidth.toPx() }
             val knobPx = with(density) { knobSize.toPx() }
@@ -181,7 +195,19 @@ fun EffortMaterialSlider(
 
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                .fillMaxSize()
+                .semantics {
+                    contentDescription = "????"
+                    stateDescription = levels[selectedIndex].shortTitle
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        selectedIndex.toFloat(), 0f..levels.lastIndex.toFloat(), (levels.size - 2).coerceAtLeast(0)
+                    )
+                    setProgress { value ->
+                        val index = value.roundToInt().coerceIn(levels.indices)
+                        if (index != selectedIndex) currentOnSelect(levels[index])
+                        index != selectedIndex
+                    }
+                }
                     .pointerInput(levels, usableSpanPx) {
                         detectTapGestures { offset ->
                             handlePositionX(offset.x)
@@ -208,7 +234,8 @@ fun EffortMaterialSlider(
                             }
                         )
                     }
-            ) {
+            .padding(vertical = 8.dp)
+        ) {
                 // 1. 轨道底座（高能量带紫辉外晕）
                 Box(
                     modifier = Modifier
@@ -216,12 +243,12 @@ fun EffortMaterialSlider(
                         .shadow(
                             elevation = (energyLevel * 10f).dp,
                             shape = CircleShape,
-                            ambientColor = Color(0xFFA855F7).copy(alpha = energyLevel * 0.55f),
-                            spotColor = Color(0xFFA855F7).copy(alpha = energyLevel * 0.55f)
+                            ambientColor = colors.tertiary.copy(alpha = energyLevel * 0.55f),
+                            spotColor = colors.tertiary.copy(alpha = energyLevel * 0.55f)
                         )
                         .clip(CircleShape)
-                        .background(Color(0xFF7F7F91).copy(alpha = 0.18f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                        .background(colors.surfaceContainerHighest)
+
                 )
 
                 // 2. 动态渐变填充 + 扫光 + 22 颗星尘粒子
@@ -231,7 +258,7 @@ fun EffortMaterialSlider(
                         .fillMaxHeight()
                         .clip(CircleShape)
                 ) {
-                    val fillColors = computeFillColors(progress, energyStart, energyEnd)
+                    val fillColors = computeFillColors(progress, energyStart, energyEnd, colors)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -245,10 +272,10 @@ fun EffortMaterialSlider(
                                 .background(
                                     Brush.horizontalGradient(
                                         colors = listOf(
-                                            Color(0xFF3B1278).copy(alpha = energyLevel),
-                                            Color(0xFF6E29D9).copy(alpha = energyLevel),
-                                            Color(0xFF9433EB).copy(alpha = energyLevel),
-                                            Color(0xFFBF85FC).copy(alpha = energyLevel)
+                                            colors.primary.copy(alpha = energyLevel),
+                                            colors.secondary.copy(alpha = energyLevel),
+                                            colors.tertiary.copy(alpha = energyLevel),
+                                            colors.tertiaryContainer.copy(alpha = energyLevel)
                                         )
                                     )
                                 )
@@ -266,7 +293,7 @@ fun EffortMaterialSlider(
                             drawRect(
                                 brush = Brush.linearGradient(
                                     0.18f to Color.Transparent,
-                                    0.50f to Color.White.copy(alpha = 0.32f * energyLevel),
+                                    0.50f to colors.onPrimary.copy(alpha = 0.32f * energyLevel),
                                     0.82f to Color.Transparent,
                                     start = Offset(offsetX, h * 0.2f),
                                     end = Offset(offsetX + sweepWidth, h * 0.8f)
@@ -289,12 +316,12 @@ fun EffortMaterialSlider(
                                 val alpha = (p.brightness * fade * starOpacity).toFloat().coerceIn(0f, 1f)
                                 val dotRadius = (1.5.dp.toPx() * p.brightness).toFloat()
                                 drawCircle(
-                                    color = Color(0xFFD9B5FC).copy(alpha = alpha * 0.45f),
+                                    color = colors.onTertiary.copy(alpha = alpha * 0.45f),
                                     radius = dotRadius * 2.1f,
                                     center = Offset(x, y)
                                 )
                                 drawCircle(
-                                    color = Color(0xFFF5F2FF).copy(alpha = alpha),
+                                    color = colors.onPrimary.copy(alpha = alpha),
                                     radius = dotRadius,
                                     center = Offset(x, y)
                                 )
@@ -313,7 +340,7 @@ fun EffortMaterialSlider(
                         val tickX = knobPx * 0.5f + usableSpanPx * tickPct
                         val isCovered = progress + 0.02f >= tickPct
                         drawRoundRect(
-                            color = if (isCovered) Color.White.copy(alpha = 0.65f) else tokens.primaryText.copy(alpha = 0.22f),
+                            color = if (isCovered) colors.onPrimary.copy(alpha = 0.65f) else tokens.primaryText.copy(alpha = 0.22f),
                             topLeft = Offset(tickX - tickW * 0.5f, centerY - tickH * 0.5f),
                             size = androidx.compose.ui.geometry.Size(tickW, tickH),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx())
@@ -333,11 +360,11 @@ fun EffortMaterialSlider(
                         .shadow(elevation = 4.dp, shape = CircleShape)
                         .clip(CircleShape)
                         .background(
-                            if (tokens.isDark) Color(0xFFE9EEFA).copy(alpha = 0.92f) else Color.White
+                            colors.surfaceContainerLowest
                         )
                         .border(
                             width = 0.9.dp,
-                            color = if (isDragging) Color.White else Color.White.copy(alpha = 0.55f),
+                            color = colors.primary,
                             shape = CircleShape
                         )
                 )
@@ -348,7 +375,7 @@ fun EffortMaterialSlider(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = 4.dp).selectableGroup()
         ) {
             levels.forEachIndexed { idx, level ->
                 val isSelected = level == selectedEffort
@@ -359,37 +386,32 @@ fun EffortMaterialSlider(
                 }
                 Text(
                     text = level.shortTitle,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isSelected) effortLabelColor(level, tokens.secondaryText) else tokens.secondaryText,
+                    color = if (isSelected) colors.primary else colors.onSurfaceVariant,
                     textAlign = align,
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
+                        .heightIn(min = 48.dp)
+                        .clip(CircleShape)
+                        .selectable(selected = isSelected, role = Role.RadioButton) {
                             if (level != selectedEffort) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelectEffort(level)
                             }
-                        }
+                        }.padding(vertical = 14.dp)
                 )
             }
         }
     }
 }
 
-private fun effortLabelColor(level: ThinkingEffortLevel, fallback: Color): Color = when (level) {
-    ThinkingEffortLevel.EXTRA -> Color(0xFFA855F7)
-    ThinkingEffortLevel.HIGH -> Color(0xFF7C3AED)
-    else -> AntigravityColors.BrandBlue
-}
-
-private fun computeFillColors(progress: Float, energyStart: Float, energyEnd: Float): List<Color> {
-    val geminiBlue = Color(0xFF4D93F8)
-    val midPurple = Color(0xFF9333EA)
-    val deepViolet = Color(0xFF4C1D95)
+private fun computeFillColors(
+    progress: Float, energyStart: Float, energyEnd: Float, colors: ColorScheme
+): List<Color> {
+    val geminiBlue = colors.primary
+    val midPurple = colors.secondary
+    val deepViolet = colors.tertiary
 
     if (progress <= energyStart + 0.0001f) {
         return listOf(geminiBlue, geminiBlue)

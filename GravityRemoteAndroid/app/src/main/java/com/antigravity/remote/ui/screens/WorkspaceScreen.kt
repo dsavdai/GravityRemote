@@ -1,5 +1,14 @@
 package com.antigravity.remote.ui.screens
 
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -299,8 +308,8 @@ fun WorkspaceScreen(
                             .verticalScroll(scrollState)
                             .windowInsetsPadding(composerBottomInsets)
                             .padding(horizontal = 16.dp)
-                            .padding(top = 60.dp, bottom = composerHeightDp + 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                            .padding(top = 76.dp, bottom = composerHeightDp + 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // 1. 主机连接与桌面程序在线态主卡 + 进行中对话入口
                         HostStatusCard(
@@ -478,35 +487,35 @@ private fun HostStatusCard(
         appState.directHealth.label
     }
 
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = MaterialTheme.shapes.extraLarge
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, cardShape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onTapConnection),
+                .heightIn(min = 48.dp).clickable(onClick = onTapConnection),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconAccentColor.copy(alpha = 0.12f)),
+                    .size(48.dp)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Computer,
                     contentDescription = null,
-                    tint = iconAccentColor,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -561,7 +570,7 @@ private fun HostStatusCard(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(tokens.infoBg)
-                        .clickable(onClick = onTapRunning)
+                        .heightIn(min = 48.dp).clickable(onClick = onTapRunning)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -591,7 +600,7 @@ private fun HostStatusCard(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(tokens.successBg)
-                        .clickable(onClick = onTapRunning)
+                        .heightIn(min = 48.dp).clickable(onClick = onTapRunning)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -611,7 +620,7 @@ private fun HostStatusCard(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(tokens.warningBg)
-                        .clickable(onClick = onTapRunning)
+                        .heightIn(min = 48.dp).clickable(onClick = onTapRunning)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -636,7 +645,7 @@ private fun HostStatusCard(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(tokens.primaryText.copy(alpha = 0.08f))
-                        .clickable(onClick = onTapRunning)
+                        .heightIn(min = 48.dp).clickable(onClick = onTapRunning)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -672,16 +681,16 @@ private fun StudioControlBar(appState: AppState) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(56.dp)
                 .clip(CircleShape)
-                .background(tokens.cardSurface)
-                .border(0.7.dp, tokens.cardBorder, CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+
                 .padding(4.dp)
         ) {
             val slotW = maxWidth / tabs.size
             val offsetX by animateDpAsState(
                 targetValue = slotW * selectedIdx,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = ExpressiveMotion.spatial(),
                 label = "studio_tab_offset"
             )
             Box(
@@ -692,7 +701,7 @@ private fun StudioControlBar(appState: AppState) {
                     .clip(CircleShape)
                     .background(tokens.accentSolidFill)
             )
-            Row(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxSize().selectableGroup()) {
                 tabs.forEach { tab ->
                     val isSelected = appState.studioTab == tab
                     Box(
@@ -700,10 +709,7 @@ private fun StudioControlBar(appState: AppState) {
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { appState.selectStudioTab(tab) },
+                            .selectable(selected = isSelected, role = Role.Tab) { appState.selectStudioTab(tab) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -743,14 +749,15 @@ private fun StudioControlBar(appState: AppState) {
                                 .background(
                                     if (active) tokens.accentSubtleBg else Color.Transparent
                                 )
-                                .clickable { appState.updateStudioRange(range) }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .selectable(selected = active, role = Role.RadioButton) { appState.updateStudioRange(range) }
+                                .padding(horizontal = 8.dp), contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = range.title,
                                 fontSize = 12.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (active) tokens.accentText else tokens.secondaryText
+                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else tokens.secondaryText
                             )
                         }
                     }
@@ -764,7 +771,7 @@ private fun StudioControlBar(appState: AppState) {
                                 .clip(CircleShape)
                                 .background(tokens.cardSurface)
                                 .border(0.6.dp, tokens.cardBorder, CircleShape)
-                                .clickable { showWorkspaceMenu = true }
+                                .heightIn(min = 48.dp).clickable { showWorkspaceMenu = true }
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -835,7 +842,7 @@ private fun StudioControlBar(appState: AppState) {
                                 else tokens.accentSubtleBg
                             )
                             .border(0.6.dp, tokens.cardBorder, CircleShape)
-                            .clickable { appState.toggleStudioIncludeArchived() }
+                            .heightIn(min = 48.dp).clickable { appState.toggleStudioIncludeArchived() }
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -897,7 +904,7 @@ private fun StudioOverviewSection(
                     .fillMaxWidth()
                     .clip(shape)
                     .background(tokens.cardSurface)
-                    .border(0.7.dp, tokens.cardBorder, shape)
+
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -928,14 +935,14 @@ private fun QuotaQuickStrip(
     onTap: () -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.extraLarge
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
+
             .clickable(onClick = onTap)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1065,13 +1072,13 @@ private fun ActivityHeatmapCard(
         }
     }
 
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.extraLarge
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
+
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1095,7 +1102,7 @@ private fun ActivityHeatmapCard(
                     text = "${StudioETAFormatter.shortMonthDay(selectedCell.date)} · ${TokenNumberFormatter.chinese(selectedCell.tokens)}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = AntigravityColors.BrandBlue
+                    color = tokens.accentText
                 )
             } else {
                 Row(
@@ -1127,18 +1134,21 @@ private fun ActivityHeatmapCard(
                         val isChosen = selectedCell?.date == cell.date
                         Box(
                             modifier = Modifier
-                                .size(11.dp)
-                                .clip(RoundedCornerShape(2.5.dp))
-                                .background(heatColor(cell.level, tokens.isDark))
-                                .then(
-                                    if (isChosen) {
-                                        Modifier.border(1.dp, tokens.primaryText, RoundedCornerShape(2.5.dp))
-                                    } else Modifier
-                                )
-                                .clickable {
+                                .size(48.dp)
+                                .selectable(selected = isChosen, role = Role.RadioButton) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectCell(if (isChosen) null else cell)
                                 }
+                                .semantics { contentDescription = "${cell.date}?${cell.tokens} tokens" }
+                                .padding(2.dp)
+                                .clip(MaterialTheme.shapes.medium)
+                                .background(heatColor(cell.level, tokens.isDark))
+                                .then(
+                                    if (isChosen) {
+                                        Modifier.border(2.dp, tokens.primaryText, MaterialTheme.shapes.medium)
+                                    } else Modifier
+                                )
+
                         )
                     }
                 }
@@ -1173,12 +1183,12 @@ private fun StudioKpiGrid(overview: StudioOverview) {
     val favColor = StudioColorPalette.color(favModel)
     val shape = RoundedCornerShape(16.dp)
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KpiCard(
                 title = "会话数",
                 icon = Icons.Rounded.ChatBubbleOutline,
-                iconColor = AntigravityColors.BrandBlue,
+                iconColor = MaterialTheme.colorScheme.primary,
                 value = "%,d".format(overview.sessions),
                 subtitle = sessionSub,
                 modifier = Modifier.weight(1f)
@@ -1186,18 +1196,18 @@ private fun StudioKpiGrid(overview: StudioOverview) {
             KpiCard(
                 title = "模型调用",
                 icon = Icons.Rounded.Sync,
-                iconColor = AntigravityColors.BrandCyan,
+                iconColor = MaterialTheme.colorScheme.tertiary,
                 value = "%,d".format(overview.calls),
                 subtitle = String.format(Locale.US, "均 %.1f 次 / 会话", overview.avgTurnsPerConversation),
                 modifier = Modifier.weight(1f)
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KpiCard(
                 title = "Token 总量",
                 icon = Icons.Rounded.Functions,
-                iconColor = AntigravityColors.BrandBlue,
+                iconColor = MaterialTheme.colorScheme.secondary,
                 value = TokenNumberFormatter.chinese(overview.totalTokens),
                 subtitle = tokenSub,
                 modifier = Modifier.weight(1f)
@@ -1205,7 +1215,7 @@ private fun StudioKpiGrid(overview: StudioOverview) {
             KpiCard(
                 title = "活跃天数",
                 icon = Icons.Rounded.CalendarMonth,
-                iconColor = AntigravityColors.OnlineGreen,
+                iconColor = MaterialTheme.colorScheme.primary,
                 value = "${overview.activeDays} 天",
                 subtitle = "近 24 小时 ${TokenNumberFormatter.chinese(overview.last24hTokens)}",
                 modifier = Modifier.weight(1f)
@@ -1219,11 +1229,11 @@ private fun StudioKpiGrid(overview: StudioOverview) {
             "复用 ${TokenNumberFormatter.chinese(overview.cacheReadTokens)}"
         } else "暂无缓存统计"
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KpiCard(
                 title = "缓存命中率",
                 icon = Icons.Rounded.Bolt,
-                iconColor = AntigravityColors.WarningAmber,
+                iconColor = MaterialTheme.colorScheme.tertiary,
                 value = cacheValStr,
                 subtitle = cacheSub,
                 modifier = Modifier.weight(1f)
@@ -1250,25 +1260,25 @@ private fun KpiCard(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
     Column(
         modifier = modifier
             .clip(shape)
-            .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
-            .padding(13.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(14.dp))
-            Text(text = title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = tokens.secondaryText)
+            Icon(imageVector = icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+            Text(text = title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = tokens.secondaryText)
         }
         Text(
             text = value,
-            fontSize = 20.sp,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = tokens.primaryText,
             maxLines = 1,
@@ -1276,9 +1286,9 @@ private fun KpiCard(
         )
         Text(
             text = subtitle,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = tokens.secondaryText,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -1341,13 +1351,13 @@ private fun DailyModelStackedChart(
     val topDay = remember(days) { days.maxByOrNull { it.totalTokens } }
     val maxTokens = remember(days) { max(1, days.maxOfOrNull { it.totalTokens } ?: 1) }
 
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.extraLarge
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
+
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1483,14 +1493,14 @@ private fun ModelBreakdownCard(
     val tokens = LocalSurfaceTokens.current
     val cap = 6
     val shown = if (expanded) models else models.take(cap)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.extraLarge
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
+
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1616,7 +1626,7 @@ private fun ModelBreakdownCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onToggleExpanded)
+                    .heightIn(min = 48.dp).clickable(onClick = onToggleExpanded)
                     .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1669,7 +1679,7 @@ private fun StudioQuotasSection(appState: AppState) {
                     .clip(CircleShape)
                     .background(tokens.cardSurface)
                     .border(0.6.dp, tokens.cardBorder, CircleShape)
-                    .clickable(enabled = !appState.isRefreshingQuotas) {
+                    .heightIn(min = 48.dp).clickable(enabled = !appState.isRefreshingQuotas) {
                         scope.launch { appState.refreshStudioQuotasManually() }
                     }
                     .padding(horizontal = 11.dp, vertical = 6.dp),
@@ -1700,13 +1710,13 @@ private fun StudioQuotasSection(appState: AppState) {
         }
 
         if (groups.isEmpty()) {
-            val shape = RoundedCornerShape(18.dp)
+            val shape = MaterialTheme.shapes.extraLarge
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
                     .background(tokens.cardSurface)
-                    .border(0.7.dp, tokens.cardBorder, shape)
+
                     .padding(horizontal = 18.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1745,14 +1755,14 @@ private fun StudioQuotasSection(appState: AppState) {
 @Composable
 private fun QuotaPoolCard(grp: StudioQuotaGroup, nowMs: Long, showPaceBadges: Boolean = true) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.extraLarge
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
+
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1849,13 +1859,13 @@ private fun quotaColor(remaining: Double): Color = when {
 @Composable
 private fun EmptyStudioPlaceholder(isLoading: Boolean) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.extraLarge
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
+
             .padding(horizontal = 20.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)

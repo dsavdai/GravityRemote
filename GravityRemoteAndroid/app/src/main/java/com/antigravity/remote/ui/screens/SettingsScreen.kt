@@ -1,5 +1,14 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.ui.unit.Dp
+import com.antigravity.remote.ui.theme.groupedShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -83,13 +92,9 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-/**
- * 新版设置页（1:1 同步 iOS SettingsView）：
- * - 已配对设备极简展示、一点即连；将繁琐 mDNS 扫描与手动配对流程彻底收起，仅点击「新建设备」时弹出配对向导；
- * - 紧凑单行顶栏 + 语义色重连胶囊 + 官方 ModelAndEffortSheet 选择默认模型与思考强度 + BuildConfig 真实版本号。
- */
+
 @Composable
-fun SettingsScreen(appState: AppState) {
+fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
     val tokens = LocalSurfaceTokens.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -148,13 +153,13 @@ fun SettingsScreen(appState: AppState) {
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 112.dp),
+                .padding(top = 8.dp, bottom = bottomClearance + 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 紧凑单行顶栏标题
             Text(
                 text = "设置",
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = tokens.primaryText,
                 modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 2.dp)
@@ -171,14 +176,14 @@ fun SettingsScreen(appState: AppState) {
                 ) {
                     AntigravityAppIconBadge(size = 44.dp)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("GravityRemote", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = tokens.primaryText)
+                        Text("GravityRemote MD3", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = tokens.primaryText)
                         Text("版本 ${BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = tokens.secondaryText)
                     }
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(statusBg)
-                            .clickable { scope.launch { appState.connectActiveHost() } }
+                            .heightIn(min = 48.dp).clickable { scope.launch { appState.connectActiveHost() } }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -199,20 +204,20 @@ fun SettingsScreen(appState: AppState) {
 
             // 2. 已配对设备（清爽点选即连；繁琐配对流程完全收起，点击「新建设备」时再展开）
             SectionHeader("已配对设备")
-            SettingsCard {
+            SettingsCard(grouped = true) {
                 if (appState.hosts.isEmpty()) {
                     Text(
                         text = "尚未配对任何电脑，点击下方「新建设备」开始配对。",
                         fontSize = 13.sp,
                         color = tokens.secondaryText,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                        modifier = Modifier.settingSurface().padding(horizontal = 14.dp, vertical = 14.dp)
                     )
                 } else {
                     appState.hosts.forEachIndexed { idx, host ->
                         val isSelected = appState.selectedHost?.id == host.id
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .fillMaxWidth().settingSurface()
                                 .clickable { appState.selectHost(host) }
                                 .padding(horizontal = 14.dp, vertical = 11.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -271,7 +276,7 @@ fun SettingsScreen(appState: AppState) {
                             Box {
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .size(48.dp).semantics { contentDescription = "????" }
                                         .clip(CircleShape)
                                         .clickable { menuHostId = host.id },
                                     contentAlignment = Alignment.Center
@@ -301,16 +306,14 @@ fun SettingsScreen(appState: AppState) {
                                 }
                             }
                         }
-                        if (idx < appState.hosts.lastIndex) {
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp), color = tokens.cardBorder)
-                        }
+
                     }
                 }
 
-                HorizontalDivider(color = tokens.cardBorder)
+
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth().settingSurface()
                         .clickable { showAddDevicePairing = true }
                         .padding(horizontal = 14.dp, vertical = 12.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -342,10 +345,10 @@ fun SettingsScreen(appState: AppState) {
             SettingsCard { IslandSettings(appState) }
 
             SectionHeader("模型与偏好")
-            SettingsCard {
+            SettingsCard(grouped = true) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth().settingSurface()
                         .clickable { showModelSheet = true }
                         .padding(horizontal = 14.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -368,7 +371,7 @@ fun SettingsScreen(appState: AppState) {
                     )
                 }
 
-                HorizontalDivider(color = tokens.cardBorder)
+
                 Box {
                     SettingsPickerRow(
                         title = "工具执行策略",
@@ -394,7 +397,7 @@ fun SettingsScreen(appState: AppState) {
 
             // 4. 界面与阅读
             SectionHeader("界面与阅读")
-            SettingsCard {
+            SettingsCard(grouped = true) {
                 Box {
                     SettingsPickerRow(
                         title = "外观模式",
@@ -417,7 +420,11 @@ fun SettingsScreen(appState: AppState) {
                     }
                 }
 
-                HorizontalDivider(color = tokens.cardBorder)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    SettingsToggleRow("???? ? Dynamic Color", prefs.dynamicColor) { enabled ->
+                        appState.updatePreferences { it.copy(dynamicColor = enabled) }
+                    }
+                }
                 Box {
                     SettingsPickerRow(
                         title = "界面胶囊材质",
@@ -440,21 +447,21 @@ fun SettingsScreen(appState: AppState) {
                     }
                 }
 
-                HorizontalDivider(color = tokens.cardBorder)
+
                 SettingsToggleRow(
                     title = "网络切换自动重连",
                     checked = prefs.autoReconnect,
                     onCheckedChange = { checked -> appState.updatePreferences { it.copy(autoReconnect = checked) } }
                 )
 
-                HorizontalDivider(color = tokens.cardBorder)
+
                 SettingsToggleRow(
                     title = "代码块显示行号",
                     checked = prefs.showCodeLineNumbers,
                     onCheckedChange = { checked -> appState.updatePreferences { it.copy(showCodeLineNumbers = checked) } }
                 )
 
-                HorizontalDivider(color = tokens.cardBorder)
+
                 SettingsToggleRow(
                     title = "显示配额状态徽标",
                     checked = prefs.showQuotaPaceBadges,
@@ -464,10 +471,10 @@ fun SettingsScreen(appState: AppState) {
 
             // 5. 版本与维护
             SectionHeader("版本与维护")
-            SettingsCard {
+            SettingsCard(grouped = true) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth().settingSurface()
                         .clickable(enabled = !isCheckingUpdate) {
                             isCheckingUpdate = true
                             scope.launch {
@@ -493,10 +500,10 @@ fun SettingsScreen(appState: AppState) {
                         color = tokens.secondaryText
                     )
                 }
-                HorizontalDivider(color = tokens.cardBorder)
+
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth().settingSurface()
                         .clickable { showClearCacheConfirm = true }
                         .padding(horizontal = 14.dp, vertical = 14.dp)
                 ) {
@@ -737,27 +744,29 @@ private fun SectionHeader(title: String) {
     val tokens = LocalSurfaceTokens.current
     Text(
         text = title,
-        fontSize = 12.5.sp,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Medium,
-        color = tokens.secondaryText,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 4.dp)
     )
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
-    val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+private fun SettingsCard(grouped: Boolean = false, content: @Composable () -> Unit) {
+    val background = if (grouped) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(tokens.cardSurface)
-            .border(0.7.dp, tokens.cardBorder, shape)
+        modifier = Modifier.fillMaxWidth().clip(groupedShape(true, true)).background(background),
+        verticalArrangement = Arrangement.spacedBy(if (grouped) 2.dp else 0.dp)
     ) {
         content()
     }
 }
+
+@Composable
+private fun Modifier.settingSurface() = this
+    .clip(MaterialTheme.shapes.extraSmall)
+    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    .heightIn(min = 56.dp)
 
 @Composable
 private fun SettingsPickerRow(
@@ -769,12 +778,12 @@ private fun SettingsPickerRow(
     val tokens = LocalSurfaceTokens.current
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth().settingSurface()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, fontSize = 15.sp, color = tokens.primaryText, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = tokens.primaryText, modifier = Modifier.weight(1f))
         if (leadingIcon != null) {
             leadingIcon()
             Spacer(modifier = Modifier.width(6.dp))
@@ -800,12 +809,13 @@ private fun SettingsToggleRow(
     val tokens = LocalSurfaceTokens.current
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .fillMaxWidth().settingSurface()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, fontSize = 15.sp, color = tokens.primaryText, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = tokens.primaryText, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

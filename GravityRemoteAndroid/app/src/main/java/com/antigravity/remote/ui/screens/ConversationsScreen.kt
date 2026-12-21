@@ -1,5 +1,18 @@
 package com.antigravity.remote.ui.screens
 
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import com.antigravity.remote.ui.theme.groupedShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -150,6 +163,7 @@ private enum class BucketTitleTone {
 @Composable
 fun ConversationsScreen(
     appState: AppState,
+    bottomClearance: Dp,
     onOpenConversation: (RemoteConversation) -> Unit,
     onOpenProjectDetail: (String) -> Unit,
     onNewConversation: (String?) -> Unit
@@ -410,7 +424,7 @@ fun ConversationsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .statusBarsPadding().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
         ) {
             // 单行紧凑顶栏（1:1 对齐 iOS：纯文字主标 + 融合筛选菜单 + 原创 24×24 几何图标按钮组）
             Row(
@@ -438,7 +452,7 @@ fun ConversationsScreen(
                                 if (hasActiveFilter) tokens.accentText.copy(alpha = 0.45f) else tokens.cardBorder,
                                 CircleShape
                             )
-                            .clickable { showFilterMenu = true }
+                            .heightIn(min = 48.dp).clickable { showFilterMenu = true }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -533,7 +547,7 @@ fun ConversationsScreen(
                 // 搜索开关
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(48.dp).semantics { contentDescription = if (isSearchVisible) "????" else "????" }
                         .clip(CircleShape)
                         .clickable {
                             if (isSearchVisible) {
@@ -556,7 +570,7 @@ fun ConversationsScreen(
                 // 视图模式切换（工作区树 ↔ 时间流）
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(48.dp).semantics { contentDescription = if (viewMode == ThreadListViewMode.WORKSPACES) "??????" else "??????" }
                         .clip(CircleShape)
                         .clickable {
                             viewMode = if (viewMode == ThreadListViewMode.WORKSPACES) {
@@ -578,8 +592,8 @@ fun ConversationsScreen(
                 // 新建会话
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
+                        .size(48.dp).semantics { contentDescription = "????" }
+                        .clip(CircleShape).background(tokens.primaryActionBg)
                         .clickable(enabled = appState.selectedHost != null) {
                             onNewConversation(initialNewProjectId)
                         },
@@ -588,7 +602,7 @@ fun ConversationsScreen(
                     AgyGlyph(
                         kind = AgyIconKind.COMPOSE,
                         size = 19.dp,
-                        tint = if (appState.selectedHost != null) tokens.primaryText else tokens.tertiaryText,
+                        tint = tokens.primaryActionContent,
                         strokeWidth = 1.85f
                     )
                 }
@@ -600,15 +614,15 @@ fun ConversationsScreen(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                val searchShape = RoundedCornerShape(13.dp)
+                val searchShape = CircleShape
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                         .clip(searchShape)
-                        .background(tokens.cardSurface)
-                        .border(0.7.dp, tokens.cardBorder, searchShape)
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .background(tokens.subtleFill)
+
+                        .heightIn(min = 56.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -632,8 +646,8 @@ fun ConversationsScreen(
                             contentDescription = "清空",
                             tint = tokens.secondaryText,
                             modifier = Modifier
-                                .size(16.dp)
-                                .clickable { searchText = "" }
+                                .size(48.dp)
+                                .clickable { searchText = "" }.padding(13.dp)
                         )
                     }
                 }
@@ -702,7 +716,7 @@ fun ConversationsScreen(
                         ) {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance + 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 // 0. 置顶「待处理提醒」区（待决策 + 未查看新汇报）
@@ -907,7 +921,7 @@ fun ConversationsScreen(
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance + 16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             itemsIndexed(timelineSections, key = { _, sec -> sec.id }) { _, bucket ->
@@ -1097,7 +1111,7 @@ private fun ProjectWorkspaceTreeCard(
     onRequestDeleteConv: (RemoteConversation) -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = groupedShape(true, true)
     var showProjectMenu by remember { mutableStateOf(false) }
     val chevronRot by animateFloatAsState(
         targetValue = if (isExpanded) 90f else 0f,
@@ -1111,7 +1125,7 @@ private fun ProjectWorkspaceTreeCard(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.75.dp, tokens.cardBorder, shape)
+
     ) {
         // 项目工作区头行
         Row(
@@ -1194,7 +1208,7 @@ private fun ProjectWorkspaceTreeCard(
             // 快捷新建会话
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(48.dp).semantics { contentDescription = "??????" }
                     .clip(CircleShape)
                     .background(tokens.subtleFill)
                     .clickable(onClick = onNewConversationInProject),
@@ -1207,7 +1221,7 @@ private fun ProjectWorkspaceTreeCard(
             Box {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(48.dp).semantics { contentDescription = "????" }
                         .clip(CircleShape)
                         .clickable { showProjectMenu = true },
                     contentAlignment = Alignment.Center
@@ -1353,7 +1367,7 @@ private fun GlobalWorkspaceCard(
     onRequestDeleteConv: (RemoteConversation) -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = groupedShape(true, true)
     val chevronRot by animateFloatAsState(
         targetValue = if (isExpanded) 90f else 0f,
         animationSpec = tween(180),
@@ -1366,7 +1380,7 @@ private fun GlobalWorkspaceCard(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.cardSurface)
-            .border(0.75.dp, tokens.cardBorder, shape)
+
     ) {
         Row(
             modifier = Modifier
@@ -1391,7 +1405,7 @@ private fun GlobalWorkspaceCard(
             }
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(48.dp).semantics { contentDescription = "??????" }
                     .clip(CircleShape)
                     .background(tokens.subtleFill)
                     .clickable(onClick = onNewGlobalConversation),
@@ -1487,7 +1501,7 @@ private fun ConversationGroupCard(
     onRequestDelete: (RemoteConversation) -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = groupedShape(true, true)
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -1500,27 +1514,23 @@ private fun ConversationGroupCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(tokens.cardSurface)
-                .border(0.75.dp, tokens.cardBorder, shape)
+                .clip(shape),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             conversations.forEachIndexed { idx, conv ->
-                SwipeableConversationItem(
-                    conv = conv,
-                    appState = appState,
-                    showProjectBadge = showProjectBadge,
-                    menuExpanded = menuTargetConvId == conv.id,
-                    onSetMenuExpanded = { open -> onSetMenuTarget(if (open) conv.id else null) },
-                    onOpenConversation = { onOpenConversation(conv) },
-                    onStartRename = { onStartRename(conv) },
-                    onRequestDelete = { onRequestDelete(conv) }
-                )
-                if (idx < conversations.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 15.dp),
-                        thickness = 0.6.dp,
-                        color = tokens.cardBorder
-                    )
+                key(conv.id) {
+                    Box(Modifier.clip(groupedShape(idx == 0, idx == conversations.lastIndex))) {
+                        SwipeableConversationItem(
+                            conv = conv,
+                            appState = appState,
+                            showProjectBadge = showProjectBadge,
+                            menuExpanded = menuTargetConvId == conv.id,
+                            onSetMenuExpanded = { open -> onSetMenuTarget(if (open) conv.id else null) },
+                            onOpenConversation = { onOpenConversation(conv) },
+                            onStartRename = { onStartRename(conv) },
+                            onRequestDelete = { onRequestDelete(conv) }
+                        )
+                    }
                 }
             }
         }
@@ -1567,11 +1577,12 @@ private fun SwipeableConversationItem(
                 val dir = dismissState.dismissDirection
                 val bgColor by animateColorAsState(
                     targetValue = when (dir) {
-                        SwipeToDismissBoxValue.StartToEnd -> AntigravityColors.BrandBlue
-                        SwipeToDismissBoxValue.EndToStart -> Color(0xFF5C6BC0)
+                        SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary
+                        SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.tertiary
                         else -> tokens.cardSurface
                     },
-                    label = "swipe_bg"
+                    animationSpec = ExpressiveMotion.effects(),
+                label = "swipe_bg"
                 )
                 Box(
                     modifier = Modifier
@@ -1582,18 +1593,18 @@ private fun SwipeableConversationItem(
                 ) {
                     if (dir == SwipeToDismissBoxValue.StartToEnd) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Rounded.PushPin, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            Text(if (conv.isPinned) "取消置顶" else "置顶", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Rounded.PushPin, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                            Text(if (conv.isPinned) "取消置顶" else "置顶", color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     } else if (dir == SwipeToDismissBoxValue.EndToStart) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(
                                 imageVector = if (conv.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = MaterialTheme.colorScheme.onTertiary,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Text(if (conv.isArchived) "恢复" else "归档", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (conv.isArchived) "恢复" else "归档", color = MaterialTheme.colorScheme.onTertiary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1604,9 +1615,10 @@ private fun SwipeableConversationItem(
                 projectName = appState.projectDisplayName(conv),
                 needsAttentionOverride = appState.isConversationNeedingAttention(conv),
                 showProjectBadge = showProjectBadge,
-                containerColor = tokens.cardSurface,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.combinedClickable(
                     onClick = onOpenConversation,
+                    onLongClickLabel = "????",
                     onLongClick = { onSetMenuExpanded(true) }
                 )
             )

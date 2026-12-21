@@ -1,5 +1,7 @@
 package com.antigravity.remote.ui.screens
 
+import com.antigravity.remote.ui.theme.groupedShape
+import androidx.compose.runtime.key
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -263,7 +265,7 @@ private fun ActivitySectionCard(
     onOpenConversation: (RemoteConversation) -> Unit
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = groupedShape(true, true)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -286,23 +288,18 @@ private fun ActivitySectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(tokens.cardSurface)
-                .border(0.75.dp, tokens.cardBorder, shape)
+                .clip(shape),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             items.forEachIndexed { idx, conv ->
-                WeChatStyleConversationRow(
-                    conversation = conv,
-                    projectName = appState.projectDisplayName(conv),
-                    needsAttentionOverride = appState.isConversationNeedingAttention(conv),
-                    containerColor = tokens.cardSurface,
-                    modifier = Modifier.clickable { onOpenConversation(conv) }
-                )
-                if (idx < items.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 15.dp),
-                        thickness = 0.6.dp,
-                        color = tokens.cardBorder
+                key(conv.id) {
+                    WeChatStyleConversationRow(
+                        conversation = conv,
+                        projectName = appState.projectDisplayName(conv),
+                        needsAttentionOverride = appState.isConversationNeedingAttention(conv),
+                        containerColor = tokens.cardSurface,
+                        modifier = Modifier.clip(groupedShape(idx == 0, idx == items.lastIndex))
+                            .clickable { onOpenConversation(conv) }
                     )
                 }
             }

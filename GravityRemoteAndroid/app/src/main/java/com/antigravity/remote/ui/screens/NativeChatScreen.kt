@@ -1,5 +1,9 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.material3.MaterialTheme
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -288,23 +292,21 @@ fun NativeChatScreen(
     }
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             Column(
-                modifier = Modifier.background(
-                    tokens.canvasBackground.copy(alpha = if (tokens.isDark) 0.84f else 0.88f)
-                )
+                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
             ) {
                 TopAppBar(
                     title = {
                         Column(
-                            modifier = Modifier.clickable(enabled = onOpenProject != null) {
+                            modifier = Modifier.heightIn(min = 48.dp).clickable(enabled = onOpenProject != null) {
                                 onOpenProject?.invoke(projectId)
                             }
                         ) {
                             Text(
                                 text = liveConversation.displayTitle,
-                                fontSize = 16.sp,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.primaryText,
                                 maxLines = 1,
@@ -470,7 +472,7 @@ fun NativeChatScreen(
                         containerColor = Color.Transparent
                     )
                 )
-                HorizontalDivider(thickness = 0.6.dp, color = tokens.cardBorder)
+
             }
         }
     ) { innerPadding ->
@@ -482,6 +484,7 @@ fun NativeChatScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = innerPadding.calculateTopPadding())
+                .consumeWindowInsets(PaddingValues(top = innerPadding.calculateTopPadding()))
                     .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             ) {
                 Box(
@@ -576,7 +579,7 @@ fun NativeChatScreen(
                                             modifier = Modifier
                                                 .clip(CircleShape)
                                                 .background(tokens.subtleFill)
-                                                .clickable(enabled = onOpenProject != null) {
+                                                .heightIn(min = 48.dp).clickable(enabled = onOpenProject != null) {
                                                     onOpenProject?.invoke(projectId)
                                                 }
                                                 .padding(horizontal = 12.dp, vertical = 5.dp),
@@ -683,27 +686,27 @@ fun NativeChatScreen(
                     // 回到底部圆形浮钮
                     androidx.compose.animation.AnimatedVisibility(
                         visible = visibleMessages.isNotEmpty() && !isNearBottom,
-                        enter = scaleIn(initialScale = 0.8f) + fadeIn(),
-                        exit = scaleOut(targetScale = 0.8f) + fadeOut(),
+                        enter = scaleIn(animationSpec = ExpressiveMotion.fastSpatial(), initialScale = 0.8f) + fadeIn(ExpressiveMotion.effects()),
+                        exit = scaleOut(animationSpec = ExpressiveMotion.spatial(), targetScale = 0.8f) + fadeOut(ExpressiveMotion.effects()),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 16.dp, bottom = 10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .shadow(6.dp, CircleShape)
                                 .clip(CircleShape)
-                                .background(tokens.pillSurface)
-                                .border(0.75.dp, tokens.pillBorder, CircleShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+
                                 .clickable { pendingScrollNonce += 1 },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ArrowDownward,
                                 contentDescription = "回到底部",
-                                tint = tokens.primaryText,
-                                modifier = Modifier.size(19.dp)
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }

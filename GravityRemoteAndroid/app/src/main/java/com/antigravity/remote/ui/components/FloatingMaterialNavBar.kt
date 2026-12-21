@@ -1,5 +1,19 @@
 package com.antigravity.remote.ui.components
 
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -60,10 +74,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * 底部悬浮圆角胶囊导航栏（3 Tab 融合架构：工作台 / 会话 / 设置，
- * 采用原创 24×24 几何矢量图标与 iOS 信息风格红底白字数字角标）
- */
+
 @Composable
 fun FloatingMaterialNavBar(
     selectedTab: MainTab,
@@ -93,10 +104,7 @@ fun FloatingMaterialNavBar(
         if (!isDragging) {
             animatedSlot.animateTo(
                 targetValue = selectedIndex.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = 460f
-                )
+                animationSpec = ExpressiveMotion.spatial()
             )
         }
     }
@@ -106,34 +114,22 @@ fun FloatingMaterialNavBar(
 
     val liftProgress by animateFloatAsState(
         targetValue = if (isPressed) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 420f
-        ),
+        animationSpec = ExpressiveMotion.effects(),
         label = "nav_pill_lift_progress"
     )
     val pillScaleX by animateFloatAsState(
-        targetValue = if (isPressed) (1.11f + dragStretch) else 1.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 430f
-        ),
+        targetValue = if (isPressed) (1.04f + dragStretch) else 1.0f,
+        animationSpec = ExpressiveMotion.fastSpatial(),
         label = "nav_pill_scale_x"
     )
     val pillScaleY by animateFloatAsState(
-        targetValue = if (isPressed) (1.18f - dragStretch * 0.45f) else 1.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 430f
-        ),
+        targetValue = if (isPressed) (1.08f - dragStretch * 0.45f) else 1.0f,
+        animationSpec = ExpressiveMotion.fastSpatial(),
         label = "nav_pill_scale_y"
     )
     val pillElevation by animateDpAsState(
         targetValue = if (isPressed) (if (tokens.isDark) 14.dp else 10.dp) else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 420f
-        ),
+        animationSpec = ExpressiveMotion.spatial(),
         label = "nav_pill_elevation"
     )
 
@@ -156,9 +152,9 @@ fun FloatingMaterialNavBar(
         ) {
             Box(
                 modifier = Modifier
-                    .widthIn(max = 328.dp)
+                    .widthIn(max = 400.dp)
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(56.dp + with(density) { 16.sp.toDp() })
             ) {
             Box(
                 modifier = Modifier
@@ -167,12 +163,11 @@ fun FloatingMaterialNavBar(
                         elevation = if (tokens.isDark) 14.dp else 8.dp,
                         shape = CircleShape,
                         clip = false,
-                        ambientColor = Color.Black.copy(alpha = if (tokens.isDark) 0.34f else 0.12f),
-                        spotColor = Color.Black.copy(alpha = if (tokens.isDark) 0.34f else 0.12f)
+
                     )
                     .clip(CircleShape)
                     .background(tokens.navContainerBg)
-                    .border(0.75.dp, tokens.navContainerBorder, CircleShape)
+
             )
 
             BoxWithConstraints(
@@ -275,10 +270,7 @@ fun FloatingMaterialNavBar(
                                         }
                                         animatedSlot.animateTo(
                                             targetValue = chosenIndex.toFloat(),
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = 460f
-                                            )
+                                            animationSpec = ExpressiveMotion.spatial()
                                         )
                                     }
                                 } finally {
@@ -290,19 +282,7 @@ fun FloatingMaterialNavBar(
                             }
                         }
                 ) {
-                    val pillFillColor = if (tokens.isDark) {
-                        lerp(
-                            tokens.navHighlightPillBg,
-                            Color.White.copy(alpha = 0.21f),
-                            liftProgress
-                        )
-                    } else {
-                        lerp(
-                            tokens.navHighlightPillBg,
-                            Color(0xFFCDE2FF).copy(alpha = 0.96f),
-                            liftProgress
-                        )
-                    }
+                    val pillFillColor = lerp(tokens.navHighlightPillBg, MaterialTheme.colorScheme.primaryContainer, liftProgress)
 
                     Box(
                         modifier = Modifier
@@ -324,16 +304,15 @@ fun FloatingMaterialNavBar(
                                 elevation = pillElevation,
                                 shape = CircleShape,
                                 clip = false,
-                                ambientColor = if (tokens.isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF3D7DF5).copy(alpha = 0.24f),
-                                spotColor = if (tokens.isDark) Color.Black.copy(alpha = 0.42f) else Color(0xFF3D7DF5).copy(alpha = 0.24f)
+
                             )
                             .clip(CircleShape)
                             .background(pillFillColor)
-                            .border(0.6.dp, tokens.navHighlightPillBorder, CircleShape)
+
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().selectableGroup(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         tabs.forEachIndexed { idx, tab ->
@@ -345,7 +324,19 @@ fun FloatingMaterialNavBar(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
+                        .fillMaxHeight()
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Tab
+                            selected = selectedTab == tab
+                            onClick { onSelectTab(tab); true }
+                        }
+                        .onKeyEvent {
+                            if (it.type == KeyEventType.KeyUp && (it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter)) {
+                                onSelectTab(tab)
+                                true
+                            } else false
+                        }
+                        .focusable()
                                     .graphicsLayer {
                                         scaleX = itemLiftScale
                                         scaleY = itemLiftScale
@@ -358,7 +349,7 @@ fun FloatingMaterialNavBar(
                                 Box(contentAlignment = Alignment.Center) {
                                     AgyGlyph(
                                         kind = tabGlyphKind(tab),
-                                        size = 21.dp,
+                                        size = 24.dp,
                                         tint = contentColor,
                                         strokeWidth = if (isDominant) 2.0f else 1.75f
                                     )
@@ -373,7 +364,7 @@ fun FloatingMaterialNavBar(
                                 }
                                 Text(
                                     text = tab.title,
-                                    fontSize = 10.5.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isDominant) FontWeight.SemiBold else FontWeight.Medium,
                                     color = contentColor,
                                     maxLines = 1

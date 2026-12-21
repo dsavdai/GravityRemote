@@ -85,7 +85,8 @@ class MainActivity : ComponentActivity() {
 
             AntigravityTheme(
                 appearanceMode = prefs.appearanceMode,
-                surfaceMaterial = prefs.surfaceMaterial
+                surfaceMaterial = prefs.surfaceMaterial,
+                dynamicColor = prefs.dynamicColor
             ) {
                 RootAppScreen(appState, openIsland.value) { openIsland.value = false }
             }

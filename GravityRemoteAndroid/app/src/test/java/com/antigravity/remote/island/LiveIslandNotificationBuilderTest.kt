@@ -16,8 +16,8 @@ class LiveIslandNotificationBuilderTest {
     @Test @Config(sdk = [36])
     fun activeTasksPreferProgressStyleAndRequestPromotion() {
         val context = RuntimeEnvironment.getApplication()
-        assertEquals("com.gravityremote.app", BuildConfig.APPLICATION_ID)
-        assertEquals("GravityRemote", context.getString(R.string.app_name))
+        assertEquals("com.gravityremote.app.md3", BuildConfig.APPLICATION_ID)
+        assertEquals("GravityRemote MD3", context.getString(R.string.app_name))
         val notification = LiveIslandNotificationBuilder(context).build(IslandContent.demo)
         val channel = context.getSystemService(NotificationManager::class.java)!!
             .getNotificationChannel(notification.channelId)

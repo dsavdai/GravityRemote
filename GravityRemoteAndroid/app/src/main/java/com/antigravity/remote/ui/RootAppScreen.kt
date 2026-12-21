@@ -1,5 +1,10 @@
 package com.antigravity.remote.ui
 
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.windowInsetsPadding
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
@@ -107,7 +112,7 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
     val imeInsets = WindowInsets.ime
     val navBarInsets = WindowInsets.navigationBars
 
-    // 避开 Compose 1.7.6 WindowInsets.isImeVisible 首帧假阳性 Bug，且通过 derivedStateOf 杜绝键盘动画逐帧全树重组
+    // Only invalidate the route when IME visibility changes.
     val isImeOpen by remember(density) {
         derivedStateOf {
             val imeBottom = imeInsets.getBottom(density)
@@ -119,43 +124,44 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
     var bottomNavContentHeightDp by remember { mutableStateOf(88.dp) }
 
     val showBottomBar = currentRoute == Route.MAIN && !isImeOpen
-    val pushEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(tokens.canvasBackground)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
     ) {
         NavHost(
             navController = navController,
             startDestination = Route.MAIN,
             enterTransition = {
                 slideInHorizontally(
-                    animationSpec = tween(durationMillis = 300, easing = pushEasing),
+                    animationSpec = ExpressiveMotion.spatial(),
                     initialOffsetX = { fullWidth -> fullWidth }
                 )
             },
             exitTransition = {
                 slideOutHorizontally(
-                    animationSpec = tween(durationMillis = 300, easing = pushEasing),
+                    animationSpec = ExpressiveMotion.spatial(),
                     targetOffsetX = { fullWidth -> -(fullWidth / 4) }
                 ) + fadeOut(
-                    animationSpec = tween(durationMillis = 300, easing = pushEasing),
+                    animationSpec = ExpressiveMotion.effects(),
                     targetAlpha = 0.88f
                 )
             },
             popEnterTransition = {
                 slideInHorizontally(
-                    animationSpec = tween(durationMillis = 280, easing = pushEasing),
+                    animationSpec = ExpressiveMotion.spatial(),
                     initialOffsetX = { fullWidth -> -(fullWidth / 4) }
                 ) + fadeIn(
-                    animationSpec = tween(durationMillis = 280, easing = pushEasing),
+                    animationSpec = ExpressiveMotion.effects(),
                     initialAlpha = 0.88f
                 )
             },
             popExitTransition = {
                 slideOutHorizontally(
-                    animationSpec = tween(durationMillis = 280, easing = pushEasing),
+                    animationSpec = ExpressiveMotion.spatial(),
                     targetOffsetX = { fullWidth -> fullWidth }
                 )
             },
@@ -174,6 +180,7 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
 
                             MainTab.CONVERSATIONS -> ConversationsScreen(
                                 appState = appState,
+                            bottomClearance = if (showBottomBar) bottomNavContentHeightDp else 0.dp,
                                 onOpenConversation = { conv -> navController.navigate(Route.chat(conv.id)) },
                                 onOpenProjectDetail = { projectId ->
                                     navController.navigate(Route.projectDetail(projectId))
@@ -183,7 +190,7 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
                                 }
                             )
 
-                            MainTab.SETTINGS -> SettingsScreen(appState = appState)
+                            MainTab.SETTINGS -> SettingsScreen(appState, bottomNavContentHeightDp)
                         }
                     }
                 }
@@ -257,8 +264,8 @@ fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () ->
 
         AnimatedVisibility(
             visible = showBottomBar,
-            enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
-            exit = fadeOut(tween(80)) + slideOutVertically(tween(90)) { it / 2 },
+            enter = fadeIn(ExpressiveMotion.effects()) + slideInVertically(ExpressiveMotion.spatial()) { it / 2 },
+            exit = fadeOut(ExpressiveMotion.effects()) + slideOutVertically(ExpressiveMotion.spatial()) { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             Box(

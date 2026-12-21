@@ -1,5 +1,11 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.MaterialTheme
+import com.antigravity.remote.ui.theme.ExpressiveMotion
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -85,14 +91,15 @@ fun ModelAndEffortSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = tokens.canvasBackground,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = tokens.primaryText
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+
+                .padding(bottom = 24.dp)
         ) {
             // 顶部标题栏
             Row(
@@ -105,7 +112,7 @@ fun ModelAndEffortSheet(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
                         text = "模型与思考强度",
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = tokens.primaryText
                     )
@@ -114,7 +121,7 @@ fun ModelAndEffortSheet(
                     Text(
                         text = "完成",
                         fontWeight = FontWeight.SemiBold,
-                        color = AntigravityColors.BrandBlue
+                        color = tokens.accentText
                     )
                 }
             }
@@ -123,18 +130,18 @@ fun ModelAndEffortSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 顶部控制卡：双模型展示规划核+滑档；可调单模型展示滑档；固定模型展示提示
-                val controlShape = RoundedCornerShape(20.dp)
+                val controlShape = MaterialTheme.shapes.extraLarge
                 if (selectedModel == AntigravityModel.ORCHESTRATOR) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(controlShape)
-                            .background(tokens.cardSurface)
-                            .border(0.7.dp, tokens.cardBorder, controlShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -199,8 +206,8 @@ fun ModelAndEffortSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(controlShape)
-                            .background(tokens.cardSurface)
-                            .border(0.7.dp, tokens.cardBorder, controlShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -231,8 +238,8 @@ fun ModelAndEffortSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
-                            .background(tokens.cardSurface)
-                            .border(0.7.dp, tokens.cardBorder, RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -252,8 +259,8 @@ fun ModelAndEffortSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(listShape)
-                        .background(tokens.cardSurface)
-                        .border(0.7.dp, tokens.cardBorder, listShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+
                 ) {
                     ExpandableFamilySection(
                         family = AntigravityModel.ModelFamily.GEMINI,
@@ -325,7 +332,7 @@ private fun ExpandableFamilySection(
     val isFamilySelected = selectedModel.family == family
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 90f else 0f,
-        animationSpec = spring(dampingRatio = 0.85f),
+        animationSpec = ExpressiveMotion.fastSpatial(),
         label = "chevron_rot"
     )
 
@@ -333,7 +340,7 @@ private fun ExpandableFamilySection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggleExpand)
+                .heightIn(min = 56.dp).clickable(onClick = onToggleExpand)
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -384,7 +391,7 @@ private fun ExpandableFamilySection(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelectModel(model) }
+                            .heightIn(min = 56.dp).selectable(selected = isSelected, role = Role.RadioButton) { onSelectModel(model) }
                             .padding(start = 52.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

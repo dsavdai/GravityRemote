@@ -1,5 +1,10 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,9 +36,7 @@ import com.antigravity.remote.ui.theme.AntigravityColors
 import com.antigravity.remote.ui.theme.LiveStatusDot
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
 
-/**
- * 首页顶部品牌与状态栏（对应 iOS WorkspaceGlassHeaderBar，Material 3 柔雾胶囊平替）
- */
+
 @Composable
 fun WorkspaceHeaderBar(
     health: ConnectionHealth,
@@ -49,13 +52,13 @@ fun WorkspaceHeaderBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(top = 6.dp, bottom = 4.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         AntigravityBrandMark(
             iconSize = 24.dp,
-            showWordmark = true,
+            showWordmark = LocalConfiguration.current.screenWidthDp >= 380 && LocalDensity.current.fontScale <= 1.25f,
             modifier = Modifier.padding(start = 4.dp)
         )
 
@@ -69,11 +72,11 @@ fun WorkspaceHeaderBar(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .widthIn(max = 180.dp)
-                    .shadow(elevation = if (tokens.isDark) 4.dp else 2.dp, shape = CircleShape, clip = false)
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .background(tokens.pillSurface)
-                    .border(0.75.dp, tokens.pillBorder, CircleShape)
-                    .clickable(onClick = onTapConnection)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+
+                    .clickable(onClickLabel = "????", role = Role.Button, onClick = onTapConnection)
                     .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -84,9 +87,9 @@ fun WorkspaceHeaderBar(
                 )
                 Text(
                     text = hostLabel,
-                    fontSize = 12.5.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
-                    color = tokens.primaryText,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -94,26 +97,26 @@ fun WorkspaceHeaderBar(
 
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .shadow(elevation = if (tokens.isDark) 4.dp else 2.dp, shape = CircleShape, clip = false)
+                    .size(48.dp)
+
                     .clip(CircleShape)
-                    .background(tokens.pillSurface)
-                    .border(0.75.dp, tokens.pillBorder, CircleShape)
-                    .clickable(onClick = onTapReconnect),
+                    .background(tokens.primaryActionBg)
+
+                    .clickable(onClickLabel = "???????", role = Role.Button, onClick = onTapReconnect),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(15.dp),
                         strokeWidth = 2.dp,
-                        color = AntigravityColors.BrandBlue
+                        color = tokens.primaryActionContent
                     )
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "刷新数据与连接",
-                        tint = tokens.primaryText,
-                        modifier = Modifier.size(17.dp)
+                        tint = tokens.primaryActionContent,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }

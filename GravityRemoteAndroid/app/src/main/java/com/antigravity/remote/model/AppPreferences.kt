@@ -328,6 +328,7 @@ data class SlashCommandDefinition(
 
 @Serializable
 data class AppPreferences(
+    val dynamicColor: Boolean = true,
     val appearanceModeRaw: String = AppAppearanceMode.SYSTEM.rawValue,
     val surfaceMaterialRaw: String = SurfaceMaterialPreference.FROSTED_TRANSLUCENT.rawValue,
     val defaultModelRaw: String = AntigravityModel.GEMINI_4_NEON.id,

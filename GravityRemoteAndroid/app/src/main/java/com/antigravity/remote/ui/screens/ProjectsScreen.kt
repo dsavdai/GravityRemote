@@ -1,5 +1,15 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
+import com.antigravity.remote.ui.theme.groupedShape
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -159,7 +169,7 @@ fun ProjectsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .statusBarsPadding().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
         ) {
             // 顶栏
             Row(
@@ -201,16 +211,16 @@ fun ProjectsScreen(
 
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(AntigravityColors.BrandBlue)
+                        .background(tokens.primaryActionBg)
                         .clickable { showCreateSheet = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = "新建项目",
-                        tint = Color.White,
+                        tint = tokens.primaryActionContent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -254,8 +264,8 @@ fun ProjectsScreen(
                         contentDescription = "清空",
                         tint = tokens.secondaryText,
                         modifier = Modifier
-                            .size(17.dp)
-                            .clickable { searchQuery = "" }
+                            .size(48.dp)
+                            .clickable { searchQuery = "" }.padding(13.dp)
                     )
                 }
             }
@@ -282,7 +292,7 @@ fun ProjectsScreen(
                         top = 10.dp,
                         bottom = 112.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     // 置顶全局工作区
                     if (globalProj != null && (query.isEmpty() || "全局工作区".contains(query))) {
@@ -300,15 +310,17 @@ fun ProjectsScreen(
                         item(key = "section_user_projects") {
                             Text(
                                 text = "本地工作区项目",
-                                fontSize = 12.5.sp,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.secondaryText,
                                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                             )
                         }
-                        items(filteredUserProjects, key = { it.id }) { proj ->
+                        itemsIndexed(filteredUserProjects, key = { _, project -> project.id }) { index, proj ->
                             ProjectSummaryCard(
                                 project = proj,
+                            first = index == 0,
+                            last = index == filteredUserProjects.lastIndex,
                                 onClick = { onOpenProjectDetail(proj.id) },
                                 onEdit = { editingProject = proj },
                                 onDelete = { deletingProject = proj }
@@ -462,20 +474,22 @@ private fun ProjectSummaryCard(
     project: ProjectSummary,
     onClick: () -> Unit,
     onEdit: (() -> Unit)?,
-    onDelete: (() -> Unit)?
+    onDelete: (() -> Unit)?,
+    first: Boolean = true,
+    last: Boolean = true
 ) {
     val tokens = LocalSurfaceTokens.current
     var showMenu by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(18.dp)
+    val shape = groupedShape(first, last)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(tokens.cardSurface)
-            .border(0.75.dp, tokens.cardBorder, shape)
+            .background(if (onEdit == null) MaterialTheme.colorScheme.surfaceContainer else tokens.cardSurface)
+
             .clickable(onClick = onClick)
-            .padding(14.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
@@ -559,7 +573,7 @@ private fun ProjectSummaryCard(
 
             if (onEdit != null || onDelete != null) {
                 Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = "更多", tint = tokens.tertiaryText, modifier = Modifier.size(18.dp))
                     }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -723,9 +737,9 @@ fun ProjectDetailScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding).consumeWindowInsets(innerPadding).imePadding(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             // 头部项目信息卡
             item(key = "project_header") {
@@ -879,8 +893,8 @@ fun ProjectDetailScreen(
                             contentDescription = "清空",
                             tint = tokens.secondaryText,
                             modifier = Modifier
-                                .size(17.dp)
-                                .clickable { searchQuery = "" }
+                                .size(48.dp)
+                                .clickable { searchQuery = "" }.padding(13.dp)
                         )
                     }
                 }
@@ -902,14 +916,14 @@ fun ProjectDetailScreen(
                     }
                 }
             } else {
-                items(projectConversations, key = { it.id }) { conv ->
-                    val cardShape = RoundedCornerShape(16.dp)
+                itemsIndexed(projectConversations, key = { _, conversation -> conversation.id }) { index, conv ->
+                    val cardShape = groupedShape(index == 0, index == projectConversations.lastIndex)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(cardShape)
                             .background(tokens.cardSurface)
-                            .border(0.7.dp, tokens.cardBorder, cardShape)
+
                             .clickable { onOpenConversation(conv) }
                     ) {
                         ConversationRow(
@@ -990,7 +1004,6 @@ fun ProjectEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1567,8 +1580,8 @@ private fun PathBreadcrumbBar(
                 contentDescription = "上级目录",
                 tint = tokens.accentColor,
                 modifier = Modifier
-                    .size(19.dp)
-                    .clickable { onNavigate(parentPath!!) }
+                    .size(48.dp)
+                    .clickable { onNavigate(parentPath!!) }.padding(13.dp)
             )
         }
         Row(
@@ -1588,7 +1601,7 @@ private fun PathBreadcrumbBar(
                     color = if (isLast) tokens.primaryText else tokens.accentText,
                     modifier = Modifier
                         .clip(RoundedCornerShape(5.dp))
-                        .clickable(enabled = !isLast) { onNavigate(path) }
+                        .heightIn(min = 48.dp).clickable(enabled = !isLast) { onNavigate(path) }
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 )
                 if (!isLast) {

@@ -1,5 +1,7 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,20 +109,13 @@ fun ThinkingStatusCard(
         else -> "已完成思考"
     }
 
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.large
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(
-                if (isActive) AntigravityColors.BrandBlue.copy(alpha = 0.08f) else tokens.subtleFill
-            )
-            .border(
-                width = 0.6.dp,
-                color = if (isActive) AntigravityColors.BrandBlue.copy(alpha = 0.24f) else tokens.cardBorder,
-                shape = shape
-            )
-            .padding(horizontal = 12.dp, vertical = 8.5.dp),
+            .background(if (isActive) MaterialTheme.colorScheme.primaryContainer else tokens.subtleFill)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -274,14 +269,14 @@ fun ToolCallStatusCard(
         }
     }
 
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.large
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(tokens.subtleFill)
-            .border(0.6.dp, tokens.cardBorder, shape)
-            .padding(horizontal = 12.dp, vertical = 8.5.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -337,7 +332,7 @@ fun ApprovalActionCard(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.extraLarge
 
     Column(
         modifier = modifier
@@ -434,8 +429,8 @@ fun ApprovalActionCard(
                     onClick = { onDecide(ApprovalDecision.ALLOW_ONCE) },
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AntigravityColors.BrandBlue,
-                        contentColor = Color.White
+                        containerColor = tokens.primaryActionBg,
+                        contentColor = tokens.primaryActionContent
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
@@ -465,7 +460,7 @@ fun SlashCommandDeck(
                     .clip(CircleShape)
                     .background(tokens.pillSurface)
                     .border(0.75.dp, tokens.pillBorder, CircleShape)
-                    .clickable { onSelect(item) }
+                    .heightIn(min = 48.dp).clickable { onSelect(item) }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)

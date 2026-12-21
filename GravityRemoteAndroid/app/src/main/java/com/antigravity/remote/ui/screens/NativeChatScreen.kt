@@ -50,8 +50,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.antigravity.remote.ui.components.ExpressiveMenu
+import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -379,11 +379,11 @@ fun NativeChatScreen(
                                     tint = tokens.primaryText
                                 )
                             }
-                            DropdownMenu(
+                            ExpressiveMenu(
                                 expanded = showMoreMenu,
                                 onDismissRequest = { showMoreMenu = false }
                             ) {
-                                DropdownMenuItem(
+                                ExpressiveMenuItem(
                                     text = { Text("重命名会话") },
                                     leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
                                     onClick = {
@@ -393,7 +393,7 @@ fun NativeChatScreen(
                                     }
                                 )
                                 if (onOpenProject != null) {
-                                    DropdownMenuItem(
+                                    ExpressiveMenuItem(
                                         text = { Text("查看所属项目") },
                                         leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
                                         onClick = {
@@ -403,7 +403,7 @@ fun NativeChatScreen(
                                     )
                                 }
                                 if (onNewConversation != null) {
-                                    DropdownMenuItem(
+                                    ExpressiveMenuItem(
                                         text = { Text("在此项目新建对话") },
                                         leadingIcon = { Icon(Icons.Rounded.AddComment, contentDescription = null) },
                                         onClick = {
@@ -413,7 +413,7 @@ fun NativeChatScreen(
                                     )
                                 }
                                 if (projectObj?.hasValidFolder == true) {
-                                    DropdownMenuItem(
+                                    ExpressiveMenuItem(
                                         text = { Text("浏览项目文件") },
                                         leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
                                         onClick = {
@@ -423,7 +423,7 @@ fun NativeChatScreen(
                                     )
                                 }
                                 HorizontalDivider()
-                                DropdownMenuItem(
+                                ExpressiveMenuItem(
                                     text = { Text(if (liveConversation.isPinned) "取消置顶" else "置顶会话") },
                                     leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
                                     onClick = {
@@ -436,7 +436,7 @@ fun NativeChatScreen(
                                         }
                                     }
                                 )
-                                DropdownMenuItem(
+                                ExpressiveMenuItem(
                                     text = { Text(if (liveConversation.isStarred) "取消星标" else "星标会话") },
                                     leadingIcon = { Icon(Icons.Rounded.Star, contentDescription = null) },
                                     onClick = {
@@ -450,7 +450,7 @@ fun NativeChatScreen(
                                     }
                                 )
                                 HorizontalDivider()
-                                DropdownMenuItem(
+                                ExpressiveMenuItem(
                                     text = { Text("刷新对话记录") },
                                     leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
                                     onClick = {
@@ -623,6 +623,9 @@ fun NativeChatScreen(
                                         isConversationRunning = isConversationBusy && msg.id == activeStreamingMessageId,
                                         showCodeLineNumbers = appState.preferences.showCodeLineNumbers,
                                         loadMediaData = stableLoadMediaData,
+                                        onQuestion = { tool, answers, cancel ->
+                                            appState.submitQuestionAnswers(conversationId, tool, answers, cancel)
+                                        },
                                         onDecideApproval = { approvalId, dec ->
                                             appState.resolveApproval(conversationId, msg.id, approvalId, dec)
                                         },

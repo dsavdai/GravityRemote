@@ -56,8 +56,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.antigravity.remote.ui.components.ExpressiveMenu
+import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -571,9 +571,9 @@ private fun ProjectSummaryCard(
                     IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = "更多", tint = tokens.tertiaryText, modifier = Modifier.size(18.dp))
                     }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    ExpressiveMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         onEdit?.let {
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("编辑项目") },
                                 leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                                 onClick = {
@@ -583,7 +583,7 @@ private fun ProjectSummaryCard(
                             )
                         }
                         onDelete?.let {
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("移除项目记录", color = AntigravityColors.DangerRed) },
                                 leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = AntigravityColors.DangerRed) },
                                 onClick = {

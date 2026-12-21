@@ -61,8 +61,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.antigravity.remote.ui.components.ExpressiveMenu
+import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -472,12 +472,12 @@ fun ConversationsScreen(
                         )
                     }
 
-                    DropdownMenu(
+                    ExpressiveMenu(
                         expanded = showFilterMenu,
                         onDismissRequest = { showFilterMenu = false }
                     ) {
                         ConversationFilterTab.entries.forEach { tab ->
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text(tab.title, fontWeight = if (filter == tab) FontWeight.SemiBold else FontWeight.Normal) },
                                 trailingIcon = if (filter == tab) {
                                     { Icon(Icons.Rounded.Check, null, tint = tokens.accentColor, modifier = Modifier.size(16.dp)) }
@@ -490,7 +490,7 @@ fun ConversationsScreen(
                         }
                         if (appState.projects.isNotEmpty()) {
                             HorizontalDivider()
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("全部工作区") },
                                 trailingIcon = if (projectScope == ConversationProjectScope.All) {
                                     { Icon(Icons.Rounded.Check, null, tint = tokens.accentColor, modifier = Modifier.size(16.dp)) }
@@ -500,7 +500,7 @@ fun ConversationsScreen(
                                     showFilterMenu = false
                                 }
                             )
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("全局工作区") },
                                 leadingIcon = { Icon(Icons.Rounded.Public, null, modifier = Modifier.size(16.dp)) },
                                 trailingIcon = if (projectScope == ConversationProjectScope.Global) {
@@ -513,7 +513,7 @@ fun ConversationsScreen(
                             )
                             appState.userProjects.filterNot { it.archived }.forEach { proj ->
                                 val isSel = projectScope == ConversationProjectScope.Project(proj.id)
-                                DropdownMenuItem(
+                                ExpressiveMenuItem(
                                     text = { Text(proj.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     leadingIcon = { Icon(Icons.Rounded.Folder, null, modifier = Modifier.size(16.dp)) },
                                     trailingIcon = if (isSel) {
@@ -528,7 +528,7 @@ fun ConversationsScreen(
                         }
                         if (appState.selectedHost != null) {
                             HorizontalDivider()
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("新建本地项目") },
                                 leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null, modifier = Modifier.size(17.dp)) },
                                 onClick = {
@@ -1222,11 +1222,11 @@ private fun ProjectWorkspaceTreeCard(
                 ) {
                     AgyGlyph(kind = AgyIconKind.MORE_DOTS, size = 16.dp, tint = tokens.tertiaryText, strokeWidth = 1.75f)
                 }
-                DropdownMenu(
+                ExpressiveMenu(
                     expanded = showProjectMenu,
                     onDismissRequest = { showProjectMenu = false }
                 ) {
-                    DropdownMenuItem(
+                    ExpressiveMenuItem(
                         text = { Text("项目详情与全部会话") },
                         leadingIcon = { Icon(Icons.Rounded.ListAlt, null, modifier = Modifier.size(18.dp)) },
                         onClick = {
@@ -1235,7 +1235,7 @@ private fun ProjectWorkspaceTreeCard(
                         }
                     )
                     if (project.hasValidFolder) {
-                        DropdownMenuItem(
+                        ExpressiveMenuItem(
                             text = { Text("浏览项目代码文件") },
                             leadingIcon = { Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(18.dp)) },
                             onClick = {
@@ -1244,7 +1244,7 @@ private fun ProjectWorkspaceTreeCard(
                             }
                         )
                     }
-                    DropdownMenuItem(
+                    ExpressiveMenuItem(
                         text = { Text("在此项目新建会话") },
                         leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null, modifier = Modifier.size(18.dp)) },
                         onClick = {
@@ -1253,7 +1253,7 @@ private fun ProjectWorkspaceTreeCard(
                         }
                     )
                     HorizontalDivider()
-                    DropdownMenuItem(
+                    ExpressiveMenuItem(
                         text = { Text("编辑项目设置") },
                         leadingIcon = { Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp)) },
                         onClick = {
@@ -1261,7 +1261,7 @@ private fun ProjectWorkspaceTreeCard(
                             onEditProject()
                         }
                     )
-                    DropdownMenuItem(
+                    ExpressiveMenuItem(
                         text = { Text("移除项目", color = AntigravityColors.DangerRed) },
                         leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = AntigravityColors.DangerRed, modifier = Modifier.size(18.dp)) },
                         onClick = {
@@ -1617,11 +1617,11 @@ private fun SwipeableConversationItem(
             )
         }
 
-        DropdownMenu(
+        ExpressiveMenu(
             expanded = menuExpanded,
             onDismissRequest = { onSetMenuExpanded(false) }
         ) {
-            DropdownMenuItem(
+            ExpressiveMenuItem(
                 text = { Text("重命名") },
                 leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
                 onClick = {
@@ -1629,7 +1629,7 @@ private fun SwipeableConversationItem(
                     onStartRename()
                 }
             )
-            DropdownMenuItem(
+            ExpressiveMenuItem(
                 text = { Text(if (conv.isPinned) "取消置顶" else "置顶会话") },
                 leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
                 onClick = {
@@ -1637,7 +1637,7 @@ private fun SwipeableConversationItem(
                     scope.launch { appState.updateConversationAnnotations(conv.id, pinned = !conv.isPinned) }
                 }
             )
-            DropdownMenuItem(
+            ExpressiveMenuItem(
                 text = { Text(if (conv.isStarred) "取消星标" else "添加星标") },
                 leadingIcon = { Icon(if (conv.isStarred) Icons.Rounded.StarOutline else Icons.Rounded.Star, null) },
                 onClick = {
@@ -1645,7 +1645,7 @@ private fun SwipeableConversationItem(
                     scope.launch { appState.updateConversationAnnotations(conv.id, starred = !conv.isStarred) }
                 }
             )
-            DropdownMenuItem(
+            ExpressiveMenuItem(
                 text = { Text(if (conv.isArchived) "取消归档" else "归档会话") },
                 leadingIcon = { Icon(Icons.Rounded.Archive, null) },
                 onClick = {
@@ -1654,7 +1654,7 @@ private fun SwipeableConversationItem(
                 }
             )
             HorizontalDivider()
-            DropdownMenuItem(
+            ExpressiveMenuItem(
                 text = { Text("永久删除", color = AntigravityColors.DangerRed) },
                 leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = AntigravityColors.DangerRed) },
                 onClick = {

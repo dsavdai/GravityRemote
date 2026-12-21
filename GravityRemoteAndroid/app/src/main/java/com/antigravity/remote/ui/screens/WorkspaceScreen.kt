@@ -66,8 +66,8 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.antigravity.remote.ui.components.ExpressiveMenu
+import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -785,11 +785,11 @@ private fun StudioControlBar(appState: AppState) {
                             )
                         }
 
-                        DropdownMenu(
+                        ExpressiveMenu(
                             expanded = showWorkspaceMenu,
                             onDismissRequest = { showWorkspaceMenu = false }
                         ) {
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("全部项目") },
                                 trailingIcon = {
                                     if (appState.studioWorkspace == "all") {
@@ -802,7 +802,7 @@ private fun StudioControlBar(appState: AppState) {
                                 }
                             )
                             workspaces.forEach { ws ->
-                                DropdownMenuItem(
+                                ExpressiveMenuItem(
                                     text = {
                                         Text("${if (ws.isCurrent) "● " else ""}${ws.id} (${TokenNumberFormatter.chinese(ws.tokens)})")
                                     },

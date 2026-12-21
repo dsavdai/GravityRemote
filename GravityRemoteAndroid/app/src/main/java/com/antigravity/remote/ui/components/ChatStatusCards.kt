@@ -15,7 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -437,50 +438,37 @@ fun ApprovalActionCard(
     }
 }
 
-/** `/` 快捷指令 Material 3 胶囊浮盘 */
+/** `/` 快捷指令菜单 */
 @Composable
 fun SlashCommandDeck(
     onSelect: (SlashCommandDefinition) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tokens = LocalSurfaceTokens.current
-    LazyRow(
+    val colors = MaterialTheme.colorScheme
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        shape = MenuShape,
+        color = colors.surfaceContainerHigh,
+        tonalElevation = MenuTonalElevation,
+        shadowElevation = MenuShadowElevation
     ) {
-        items(SlashCommandDefinition.builtIn, key = { it.id }) { item ->
-            Row(
-                modifier = Modifier
-                    .shadow(elevation = if (tokens.isDark) 4.dp else 2.dp, shape = CircleShape, clip = false)
-                    .clip(CircleShape)
-                    .background(tokens.pillSurface)
-                    .border(0.75.dp, tokens.pillBorder, CircleShape)
-                    .heightIn(min = 48.dp).clickable { onSelect(item) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Icon(
-                    imageVector = slashIcon(item.iconKey),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(15.dp)
+        LazyColumn(
+            modifier = Modifier.heightIn(max = 208.dp),
+            contentPadding = PaddingValues(vertical = 8.dp)
+        ) {
+            items(SlashCommandDefinition.builtIn, key = { it.id }) { item ->
+                ExpressiveMenuItem(
+                    leadingIcon = { Icon(slashIcon(item.iconKey), contentDescription = null, tint = colors.primary) },
+                    text = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.command.trim(), fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold, color = colors.primary)
+                            Text(item.title, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    },
+                    onClick = { onSelect(item) }
                 )
-                Column {
-                    Text(
-                        text = item.command.trim(),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace,
-                        color = tokens.primaryText
-                    )
-                    Text(
-                        text = item.title,
-                        fontSize = 11.sp,
-                        color = tokens.secondaryText
-                    )
-                }
             }
         }
     }

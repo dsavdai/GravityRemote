@@ -45,8 +45,8 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.antigravity.remote.ui.components.ExpressiveMenu
+import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -229,12 +229,12 @@ fun FilePreviewSheet(
                                 IconButton(onClick = { showOverflowMenu = true }) {
                                     Icon(Icons.Rounded.MoreVert, contentDescription = "更多操作")
                                 }
-                                DropdownMenu(
+                                ExpressiveMenu(
                                     expanded = showOverflowMenu,
                                     onDismissRequest = { showOverflowMenu = false }
                                 ) {
                                     if (!preview!!.isBinary && preview!!.content.isNotEmpty()) {
-                                        DropdownMenuItem(
+                                        ExpressiveMenuItem(
                                             text = { Text("复制文件内容") },
                                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                                             onClick = {
@@ -245,7 +245,7 @@ fun FilePreviewSheet(
                                         )
                                     }
                                     if (preview!!.path.isNotBlank()) {
-                                        DropdownMenuItem(
+                                        ExpressiveMenuItem(
                                             text = { Text("复制本地路径") },
                                             leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
                                             onClick = {

@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import com.antigravity.remote.model.AntigravityDateCodec
 import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.AppPreferences
+import com.antigravity.remote.model.AskQuestion
+import com.antigravity.remote.model.QuestionAnswer
 import com.antigravity.remote.model.ApprovalDecision
 import com.antigravity.remote.model.ApprovalRequestItem
 import com.antigravity.remote.model.ArtifactItem
@@ -2409,6 +2411,48 @@ class AppState(private val context: Context) {
         }
     }
 
+    fun submitQuestionAnswers(conversationId: String, tool: ToolCallItem, draft: List<QuestionAnswer>, cancel: Boolean) {
+        val host = selectedHost ?: return
+        val baseURL = effectiveBaseURL ?: return
+        val generation = connectionGeneration
+        val original = tool.askQuestion ?: return
+        val submission = original.submission(draft, cancel)
+        val pending = original.copy(
+            status = if (cancel) "cancelled" else "answered", answers = submission.answers, submitting = true
+        )
+
+        // History reloads can replace the message ID. Only settle our own in-flight snapshot.
+        fun replace(expected: AskQuestion, next: AskQuestion): Boolean {
+            if (selectedHostId != host.id || connectionGeneration != generation) return false
+            val messages = messagesByConversation[conversationId] ?: return false
+            val message = messages.firstOrNull { msg ->
+                msg.toolCalls.any { it.id == tool.id && it.askQuestion == expected }
+            } ?: return false
+            val current = message.toolCalls.first { it.id == tool.id }
+            mutateMessage(conversationId, message.id) { withQuestion(it, current, next) }
+            return true
+        }
+
+        if (!replace(original, pending)) return
+        scope.launch {
+            try {
+                apiClient.submitQuestionAnswers(baseURL, token(host), conversationId, submission)
+                replace(pending, pending.copy(submitting = false))
+            } catch (e: CancellationException) {
+                replace(pending, original)
+                throw e
+            } catch (e: Exception) {
+                if (replace(pending, original)) {
+                    showBanner(if (e is AntigravityApiException.HttpStatus && e.code == 409)
+                        "提问已变化，正在刷新会话" else "提交回答失败，已保留填写内容，请重试")
+                }
+            }
+            if (selectedHostId == host.id && connectionGeneration == generation &&
+                conversationId !in streamingConversationIds
+            ) loadConversationHistory(conversationId, force = true)
+        }
+    }
+
     fun resolveApproval(
         conversationId: String,
         messageId: String,
@@ -2682,6 +2726,17 @@ class AppState(private val context: Context) {
         flushStreamDeltaBuffer(conversationId)
 
         val now = System.currentTimeMillis()
+        if (event.askQuestion != null) {
+            val messages = messagesByConversation[conversationId].orEmpty()
+            val target = messages.lastOrNull { msg -> msg.toolCalls.any { it.id == event.toolId } }
+            mutateMessage(conversationId, target?.id ?: assistantMessageId) { msg ->
+                val updated = applyStreamSnapshot(msg, event, now)
+                if (updated === msg || !msg.isThinkingActive) updated else updated.copy(
+                    timelineSegments = closeActiveThinkingSegments(updated.timelineSegments, msg.thinkingDurationSeconds, now)
+                )
+            }
+            return
+        }
         when (event.type) {
             "working" -> {
                 mutateMessage(conversationId, assistantMessageId) { msg ->
@@ -3641,12 +3696,76 @@ class AppState(private val context: Context) {
     }
 
     companion object {
+        internal fun withQuestion(msg: ChatMessage, tool: ToolCallItem, question: AskQuestion): ChatMessage {
+            if (tool.askQuestion == question) return msg
+            val updated = tool.copy(
+                askQuestion = question,
+                status = when (question.status) {
+                    "answered" -> ToolExecutionStatus.COMPLETED
+                    "cancelled" -> ToolExecutionStatus.REJECTED
+                    else -> ToolExecutionStatus.AWAITING_APPROVAL
+                },
+                verb = when (question.status) {
+                    "answered" -> "已回答问题"
+                    "cancelled" -> "已取消提问"
+                    else -> "等待你回答"
+                }
+            )
+            val exists = msg.toolCalls.any { it.id == tool.id }
+            val tools = if (exists) msg.toolCalls.map { if (it.id == tool.id) updated else it }
+                else msg.toolCalls + updated
+            val segments = if (msg.timelineSegments.any { it.tool?.id == tool.id }) {
+                msg.timelineSegments.map { if (it.tool?.id == tool.id) it.copy(tool = updated) else it }
+            } else {
+                msg.timelineSegments + ChatTimelineSegment(
+                    id = "live-tool-${tool.id}", kind = "tool", tool = updated,
+                    stepIndex = question.stepIndex, createdAt = tool.startedAt
+                )
+            }
+            return msg.copy(toolCalls = tools, timelineSegments = segments)
+        }
+
+        private fun preserveQuestionDecisions(remote: List<ChatMessage>, local: List<ChatMessage>): List<ChatMessage> {
+            val decisions = local.flatMap { it.toolCalls }.filter {
+                it.askQuestion != null && it.askQuestion.status != "waiting"
+            }.associateBy { it.id }
+            if (decisions.isEmpty()) return remote
+            return remote.map { message ->
+                var result = message
+                for (tool in message.toolCalls) {
+                    val current = tool.askQuestion ?: continue
+                    val previous = decisions[tool.id]?.askQuestion ?: continue
+                    if (current.status == "waiting" && current.trajectoryId == previous.trajectoryId &&
+                        current.stepIndex == previous.stepIndex && current.questions == previous.questions
+                    ) result = withQuestion(result, tool, previous)
+                }
+                result
+            }
+        }
+
         // Replayed snapshots must preserve message identity and display timestamps.
         internal fun applyStreamSnapshot(
             msg: ChatMessage,
             event: StreamEventPayload,
             now: Long
         ): ChatMessage {
+            event.askQuestion?.let { question ->
+                val id = event.toolId ?: return msg
+                if (question.questions.isEmpty() || event.stepIndex != question.stepIndex) return msg
+                val latest = msg.toolCalls.mapNotNull { it.askQuestion?.stepIndex }.maxOrNull()
+                if (latest != null && question.stepIndex < latest) return msg
+                val existing = msg.toolCalls.firstOrNull { it.id == id || it.askQuestion?.stepIndex == question.stepIndex }
+                val previous = existing?.askQuestion
+                if (previous != null && (previous == question || previous.stepIndex != question.stepIndex ||
+                        (previous.status != "waiting" && (!previous.submitting || question.status == "waiting")))) {
+                    return msg
+                }
+                val tool = existing ?: ToolCallItem(
+                    id = id, stepIndex = question.stepIndex, name = "ask_question",
+                    summary = event.toolSummary ?: "交互提问", startedAt = now
+                )
+                return withQuestion(msg, tool, question).copy(isWorkingPlaceholder = false, isThinkingActive = false)
+            }
             return when (event.type) {
                 "focus_update" -> {
                     val text = event.text?.trim().orEmpty()
@@ -3778,7 +3897,7 @@ class AppState(private val context: Context) {
                     else -> Unit
                 }
             }
-            return (remoteMessages + keptLocals) to consumedLocalIds
+            return (preserveQuestionDecisions(remoteMessages, localMessages) + keptLocals) to consumedLocalIds
         }
 
         fun resolveDetectedModel(response: BridgeHistoryResponse): ConversationDetectedModel? {

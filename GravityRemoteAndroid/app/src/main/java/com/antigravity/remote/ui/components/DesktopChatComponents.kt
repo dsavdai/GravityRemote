@@ -69,8 +69,6 @@ import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -225,6 +223,7 @@ fun DesktopTurnView(
     showCodeLineNumbers: Boolean,
     loadMediaData: suspend (String) -> ByteArray?,
     onDecideApproval: (String, ApprovalDecision) -> Unit,
+    onQuestion: QuestionAction? = null,
     onOpenArtifact: (ArtifactItem) -> Unit,
     onOpenFile: (FilePreviewTarget) -> Unit,
     onOpenTurnDiff: (TurnDiffSummary, String?) -> Unit,
@@ -263,6 +262,7 @@ fun DesktopTurnView(
                 showCodeLineNumbers = showCodeLineNumbers,
                 loadMediaData = loadMediaData,
                 onDecideApproval = onDecideApproval,
+                onQuestion = onQuestion,
                 onOpenArtifact = onOpenArtifact,
                 onOpenFile = onOpenFile,
                 onOpenTurnDiff = onOpenTurnDiff,
@@ -435,11 +435,11 @@ fun DesktopUserMessageRow(
                         }
                     }
 
-                    DropdownMenu(
+                    ExpressiveMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false }
                     ) {
-                        DropdownMenuItem(
+                        ExpressiveMenuItem(
                             text = { Text("复制内容") },
                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                             onClick = {
@@ -448,7 +448,7 @@ fun DesktopUserMessageRow(
                             }
                         )
                         if (message.deliveryStatus == MessageDeliveryStatus.FAILED && onRetry != null) {
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("重新发送") },
                                 leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
                                 onClick = {
@@ -800,6 +800,8 @@ fun DesktopPlanStepsCard(
 // MARK: - 严格时序桌面级助手回复渲染（正文永远原地直出 + 单蓝点仲裁 + 步骤组默认展开）
 
 private sealed interface AssistantRenderBlock {
+    data class Question(override val id: String, val tool: ToolCallItem) : AssistantRenderBlock
+
     val id: String
 
     data class Text(
@@ -842,6 +844,7 @@ fun DesktopAssistantTurnView(
     showCodeLineNumbers: Boolean,
     loadMediaData: suspend (String) -> ByteArray?,
     onDecideApproval: (String, ApprovalDecision) -> Unit,
+    onQuestion: QuestionAction? = null,
     onOpenArtifact: (ArtifactItem) -> Unit,
     onOpenFile: (FilePreviewTarget) -> Unit,
     onOpenTurnDiff: (TurnDiffSummary, String?) -> Unit,
@@ -954,7 +957,10 @@ fun DesktopAssistantTurnView(
                     }
                 }
                 "tool" -> {
-                    if (seg.tool != null) {
+                    if (seg.tool?.askQuestion != null) {
+                        flushWorkBuffer()
+                        rawBlocks.add(AssistantRenderBlock.Question(seg.tool.id, seg.tool))
+                    } else if (seg.tool != null) {
                         workBuffer.add(seg)
                     }
                 }
@@ -1153,6 +1159,7 @@ fun DesktopAssistantTurnView(
                         )
                     }
 
+                    is AssistantRenderBlock.Question -> QuestionCard(block.tool, onQuestion)
                     is AssistantRenderBlock.Error -> {
                         InlineErrorCard(text = block.text)
                     }

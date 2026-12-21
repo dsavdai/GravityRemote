@@ -37,8 +37,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.antigravity.remote.ui.components.ExpressiveMenu
+import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -281,11 +281,11 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                                 ) {
                                     AgyGlyph(kind = AgyIconKind.MORE_DOTS, size = 16.dp, tint = tokens.tertiaryText, strokeWidth = 1.75f)
                                 }
-                                DropdownMenu(
+                                ExpressiveMenu(
                                     expanded = menuHostId == host.id,
                                     onDismissRequest = { menuHostId = null }
                                 ) {
-                                    DropdownMenuItem(
+                                    ExpressiveMenuItem(
                                         text = { Text("编辑设备") },
                                         leadingIcon = { Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp)) },
                                         onClick = {
@@ -293,7 +293,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                                             editingHost = host
                                         }
                                     )
-                                    DropdownMenuItem(
+                                    ExpressiveMenuItem(
                                         text = { Text("删除设备", color = AntigravityColors.DangerRed) },
                                         leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = AntigravityColors.DangerRed, modifier = Modifier.size(18.dp)) },
                                         onClick = {
@@ -374,9 +374,9 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                         value = prefs.permissionPreset.title,
                         onClick = { showPermissionMenu = true }
                     )
-                    DropdownMenu(expanded = showPermissionMenu, onDismissRequest = { showPermissionMenu = false }) {
+                    ExpressiveMenu(expanded = showPermissionMenu, onDismissRequest = { showPermissionMenu = false }) {
                         ToolPermissionPreset.entries.forEach { preset ->
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text(preset.title) },
                                 trailingIcon = {
                                     if (preset == prefs.permissionPreset) Icon(Icons.Rounded.Check, null, tint = tokens.accentColor)
@@ -400,9 +400,9 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                         value = prefs.appearanceMode.title,
                         onClick = { showAppearanceMenu = true }
                     )
-                    DropdownMenu(expanded = showAppearanceMenu, onDismissRequest = { showAppearanceMenu = false }) {
+                    ExpressiveMenu(expanded = showAppearanceMenu, onDismissRequest = { showAppearanceMenu = false }) {
                         AppAppearanceMode.entries.forEach { mode ->
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text(mode.title) },
                                 trailingIcon = {
                                     if (mode == prefs.appearanceMode) Icon(Icons.Rounded.Check, null, tint = tokens.accentColor)
@@ -427,9 +427,9 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                         value = prefs.surfaceMaterial.title,
                         onClick = { showMaterialMenu = true }
                     )
-                    DropdownMenu(expanded = showMaterialMenu, onDismissRequest = { showMaterialMenu = false }) {
+                    ExpressiveMenu(expanded = showMaterialMenu, onDismissRequest = { showMaterialMenu = false }) {
                         SurfaceMaterialPreference.entries.forEach { mat ->
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text(mat.title) },
                                 trailingIcon = {
                                     if (mat == prefs.surfaceMaterial) Icon(Icons.Rounded.Check, null, tint = tokens.accentColor)

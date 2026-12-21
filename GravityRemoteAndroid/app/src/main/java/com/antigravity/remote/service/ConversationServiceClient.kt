@@ -1,6 +1,8 @@
 package com.antigravity.remote.service
 
 import android.util.Base64
+import com.antigravity.remote.model.QuestionSubmission
+import com.antigravity.remote.model.QuestionReceipt
 import com.antigravity.remote.model.ApprovalDecision
 import com.antigravity.remote.model.BridgeHealthResponse
 import com.antigravity.remote.model.BridgeHistoryResponse
@@ -616,6 +618,25 @@ class ConversationServiceClient {
     }
 
     // MARK: - 审批 / 排队 / 取消
+
+    suspend fun submitQuestionAnswers(
+        baseURL: String,
+        token: String?,
+        conversationId: String,
+        submission: QuestionSubmission
+    ) {
+        val url = joinUrl(baseURL, "api/v1/conversations/$conversationId/question")
+            ?: throw AntigravityApiException.InvalidEndpoint()
+        val reqBuilder = Request.Builder().url(url)
+            .post(json.encodeToString(submission).toRequestBody(jsonMediaType))
+        applyAuthHeaders(reqBuilder, token)
+        val (status, body) = execute(uploadClient, reqBuilder.build())
+        validateHttp(status, body)
+        val receipt = json.decodeFromString<QuestionReceipt>(body)
+        if (!receipt.ok || receipt.stepIndex != submission.stepIndex) {
+            throw AntigravityApiException.DecodingFailed("未收到该提问的确认")
+        }
+    }
 
     suspend fun submitApproval(
         baseURL: String,

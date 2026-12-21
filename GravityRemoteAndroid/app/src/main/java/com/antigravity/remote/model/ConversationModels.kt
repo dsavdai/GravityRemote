@@ -526,6 +526,66 @@ object ToolExecutionStatusSerializer : KSerializer<ToolExecutionStatus> {
 }
 
 @Serializable
+data class QuestionOption(val id: String, val text: String)
+
+@Serializable
+data class QuestionEntry(
+    val question: String,
+    val options: List<QuestionOption> = emptyList(),
+    val isMultiSelect: Boolean = false
+)
+
+@Serializable
+data class QuestionAnswer(
+    val selectedOptionIds: List<String> = emptyList(),
+    val writeInResponse: String = "",
+    val skipped: Boolean = false
+) {
+    val hasAnswer get() = selectedOptionIds.isNotEmpty() || writeInResponse.isNotBlank()
+
+    fun toggle(id: String, multi: Boolean): QuestionAnswer = when {
+        !multi -> QuestionAnswer(listOf(id))
+        id in selectedOptionIds -> copy(selectedOptionIds = selectedOptionIds - id)
+        else -> copy(selectedOptionIds = selectedOptionIds + id)
+    }
+}
+
+@Serializable
+data class AskQuestion(
+    val stepIndex: Int,
+    val trajectoryId: String? = null,
+    val status: String,
+    val questions: List<QuestionEntry>,
+    val answers: List<QuestionAnswer> = emptyList(),
+    @kotlinx.serialization.Transient val submitting: Boolean = false
+) {
+    fun submission(draft: List<QuestionAnswer>, cancel: Boolean): QuestionSubmission {
+        require(status == "waiting" && !submitting)
+        if (cancel) return QuestionSubmission(stepIndex, trajectoryId, emptyList(), true)
+        require(draft.size == questions.size && draft.any { it.hasAnswer })
+        val normalized = draft.mapIndexed { index, answer ->
+            val entry = questions[index]
+            val ids = answer.selectedOptionIds
+            require(ids.distinct().size == ids.size && ids.all { id -> entry.options.any { it.id == id } })
+            require(entry.isMultiSelect || ids.size + (if (answer.writeInResponse.isBlank()) 0 else 1) <= 1)
+            answer.copy(writeInResponse = answer.writeInResponse.trim(), skipped = !answer.hasAnswer)
+        }
+        return QuestionSubmission(stepIndex, trajectoryId, normalized, false)
+    }
+}
+
+@Serializable
+data class QuestionSubmission(
+    val stepIndex: Int,
+    val trajectoryId: String?,
+    val answers: List<QuestionAnswer>,
+    val cancelled: Boolean
+)
+
+@Serializable
+data class QuestionReceipt(val ok: Boolean, val stepIndex: Int)
+
+@Serializable
 data class ToolCallItem(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "tool",
@@ -548,6 +608,7 @@ data class ToolCallItem(
     val exitCode: Int? = null,
     val cwd: String? = null,
     val resultCount: Int? = null,
+    val askQuestion: AskQuestion? = null,
     val subagentConversationId: String? = null,
     val isArtifact: Boolean? = null
 ) {
@@ -874,6 +935,7 @@ data class StreamEventPayload(
     val exitCode: Int? = null,
     val cwd: String? = null,
     val resultCount: Int? = null,
+    val askQuestion: AskQuestion? = null,
     val subagentConversationId: String? = null,
     val isArtifact: Boolean? = null,
     val approvalId: String? = null,

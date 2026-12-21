@@ -48,8 +48,6 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -454,11 +452,11 @@ fun MorphingComposerBar(
                             )
                         }
 
-                        DropdownMenu(
+                        ExpressiveMenu(
                             expanded = showAttachMenu,
                             onDismissRequest = { showAttachMenu = false }
                         ) {
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("相册图片") },
                                 leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
                                 onClick = {
@@ -468,7 +466,7 @@ fun MorphingComposerBar(
                                     )
                                 }
                             )
-                            DropdownMenuItem(
+                            ExpressiveMenuItem(
                                 text = { Text("选取文件") },
                                 leadingIcon = { Icon(Icons.Rounded.AttachFile, contentDescription = null) },
                                 onClick = {

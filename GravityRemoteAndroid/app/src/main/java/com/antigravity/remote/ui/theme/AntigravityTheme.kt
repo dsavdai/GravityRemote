@@ -31,6 +31,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -355,9 +356,10 @@ fun AntigravityTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = GravityType,
-            shapes = GravityShapes,
-            content = content
-        )
+            shapes = GravityShapes
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface, content = content)
+        }
     }
 }
 
@@ -366,7 +368,7 @@ fun AmbientCanvasBackground(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
 }
 
-/** 统一 GravityRemote 无白底透明彩虹三段徽标 */
+/** 统一 GravityRemote 无白底透明四色 A 徽标 */
 @Composable
 fun AntigravityAppIconBadge(size: Dp = 24.dp, modifier: Modifier = Modifier) {
     Box(

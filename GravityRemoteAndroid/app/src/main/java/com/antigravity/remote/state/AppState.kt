@@ -447,6 +447,9 @@ class AppState(private val context: Context) {
                 connectionGeneration != expectedConnGen
             ) return
             projects = resp.projects
+            // Only a successful, current response can invalidate the saved selection.
+            val validated = preferences.validatedProjectScope(projects.map { it.id })
+            if (validated != preferences) updatePreferences { validated }
             if (!resp.defaultProjectDir.isNullOrBlank()) {
                 defaultProjectDir = resp.defaultProjectDir
             }

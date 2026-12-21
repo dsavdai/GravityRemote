@@ -731,7 +731,7 @@ private fun IslandSettings(appState: AppState) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text("任务完成与待决策推送", style = MaterialTheme.typography.bodyLarge)
+            Text("任务完成与待决策推送", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(when {
                 !alerts -> "已关闭"
                 !island.taskAlertsAllowed -> "已开启 · 待授权"
@@ -772,11 +772,12 @@ internal fun IslandSettingsMenu(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("灵动岛实时通知", style = MaterialTheme.typography.bodyLarge)
+                Text("灵动岛实时通知", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(
                 Icons.Rounded.KeyboardArrowDown, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation }
             )
         }

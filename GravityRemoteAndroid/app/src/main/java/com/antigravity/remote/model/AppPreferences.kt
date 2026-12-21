@@ -324,6 +324,25 @@ data class SlashCommandDefinition(
     }
 }
 
+enum class ConversationFilterTab(val title: String) {
+    ACTIVE("全部"),
+    RUNNING("进行中"),
+    PINNED("置顶"),
+    STARRED("星标"),
+    ARCHIVED("归档")
+}
+
+enum class ThreadListViewMode {
+    WORKSPACES,
+    TIMELINE
+}
+
+sealed interface ConversationProjectScope {
+    data object All : ConversationProjectScope
+    data object Global : ConversationProjectScope
+    data class Project(val id: String) : ConversationProjectScope
+}
+
 @Serializable
 data class AppPreferences(
     val dynamicColor: Boolean = true,
@@ -340,8 +359,39 @@ data class AppPreferences(
     val showQuotaPaceBadges: Boolean = true,
     val autoCollapseThinkingAfterDone: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
-    val weeklyQuotaPlanRaw: String = WeeklyQuotaPlan.ULTRA.rawValue
+    val weeklyQuotaPlanRaw: String = WeeklyQuotaPlan.ULTRA.rawValue,
+    val conversationFilterRaw: String = ConversationFilterTab.ACTIVE.name,
+    val threadListViewModeRaw: String = ThreadListViewMode.WORKSPACES.name,
+    val projectScopeRaw: String = "all"
 ) {
+    val conversationFilter: ConversationFilterTab
+        get() = ConversationFilterTab.entries.firstOrNull { it.name == conversationFilterRaw }
+            ?: ConversationFilterTab.ACTIVE
+    val threadListViewMode: ThreadListViewMode
+        get() = ThreadListViewMode.entries.firstOrNull { it.name == threadListViewModeRaw }
+            ?: ThreadListViewMode.WORKSPACES
+    val projectScope: ConversationProjectScope
+        get() = when {
+            projectScopeRaw == "global" -> ConversationProjectScope.Global
+            projectScopeRaw.startsWith("project:") -> projectScopeRaw.removePrefix("project:")
+                .takeIf { it.isNotBlank() }?.let { ConversationProjectScope.Project(it) }
+                ?: ConversationProjectScope.All
+            else -> ConversationProjectScope.All
+        }
+
+    fun withProjectScope(scope: ConversationProjectScope) = copy(projectScopeRaw = when (scope) {
+        ConversationProjectScope.All -> "all"
+        ConversationProjectScope.Global -> "global"
+        is ConversationProjectScope.Project -> "project:${scope.id}"
+    })
+
+    fun validatedProjectScope(projectIds: Collection<String>): AppPreferences {
+        val scope = projectScope
+        return if (scope is ConversationProjectScope.Project && scope.id !in projectIds) {
+            withProjectScope(ConversationProjectScope.All)
+        } else this
+    }
+
     val appearanceMode: AppAppearanceMode get() = AppAppearanceMode.fromRaw(appearanceModeRaw)
     val surfaceMaterial: SurfaceMaterialPreference get() = SurfaceMaterialPreference.fromRaw(surfaceMaterialRaw)
     val defaultModel: AntigravityModel get() = AntigravityModel.fromRaw(defaultModelRaw)

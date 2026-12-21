@@ -102,6 +102,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antigravity.remote.model.ConversationFilterTab
+import com.antigravity.remote.model.ConversationProjectScope
+import com.antigravity.remote.model.ThreadListViewMode
 import com.antigravity.remote.model.ProjectSummary
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.state.AppState
@@ -121,25 +124,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.launch
-
-enum class ConversationFilterTab(val title: String) {
-    ACTIVE("全部"),
-    RUNNING("进行中"),
-    PINNED("置顶"),
-    STARRED("星标"),
-    ARCHIVED("归档")
-}
-
-private enum class ThreadListViewMode {
-    WORKSPACES,
-    TIMELINE
-}
-
-private sealed interface ConversationProjectScope {
-    data object All : ConversationProjectScope
-    data object Global : ConversationProjectScope
-    data class Project(val id: String) : ConversationProjectScope
-}
 
 private data class TimelineSectionBucket(
     val id: String,
@@ -172,15 +156,18 @@ fun ConversationsScreen(
     val tokens = LocalSurfaceTokens.current
     val scope = rememberCoroutineScope()
 
-    var viewMode by remember { mutableStateOf(ThreadListViewMode.WORKSPACES) }
+    val viewMode = appState.preferences.threadListViewMode
     var searchText by remember { mutableStateOf("") }
     var isSearchVisible by remember { mutableStateOf(false) }
     val searchBack = predictiveBackOverlay(isSearchVisible) {
         isSearchVisible = false
         searchText = ""
     }
-    var filter by remember { mutableStateOf(ConversationFilterTab.ACTIVE) }
-    var projectScope by remember { mutableStateOf<ConversationProjectScope>(ConversationProjectScope.All) }
+    val filter = appState.preferences.conversationFilter
+    val projectScope = appState.preferences.projectScope
+    fun selectScope(scope: ConversationProjectScope) {
+        appState.updatePreferences { it.withProjectScope(scope) }
+    }
     var showFilterMenu by remember { mutableStateOf(false) }
 
     var expandedProjectIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -200,11 +187,11 @@ fun ConversationsScreen(
     LaunchedEffect(appState.selectedConversationProjectFilter) {
         val pid = appState.selectedConversationProjectFilter
         if (!pid.isNullOrBlank()) {
-            projectScope = if (pid == RemoteConversation.GLOBAL_PROJECT_ID) {
+            selectScope(if (pid == RemoteConversation.GLOBAL_PROJECT_ID) {
                 ConversationProjectScope.Global
             } else {
                 ConversationProjectScope.Project(pid)
-            }
+            })
             appState.selectedConversationProjectFilter = null
         }
     }
@@ -276,12 +263,7 @@ fun ConversationsScreen(
             expandedProjectIds = sortedRealProjects.take(2).map { it.id }.toSet()
             hasSeededExpanded = true
         }
-        if (projectScope is ConversationProjectScope.Project) {
-            val pid = (projectScope as ConversationProjectScope.Project).id
-            if (appState.projects.isNotEmpty() && appState.projects.none { it.id == pid }) {
-                projectScope = ConversationProjectScope.All
-            }
-        }
+
     }
 
     LaunchedEffect(Unit) {
@@ -486,7 +468,7 @@ fun ConversationsScreen(
                                 text = { Text(tab.title) },
                                 selected = filter == tab,
                                 onClick = {
-                                    filter = tab
+                                    appState.updatePreferences { it.copy(conversationFilterRaw = tab.name) }
                                     showFilterMenu = false
                                 }
                             )
@@ -497,7 +479,7 @@ fun ConversationsScreen(
                                 text = { Text("全部工作区") },
                                 selected = projectScope == ConversationProjectScope.All,
                                 onClick = {
-                                    projectScope = ConversationProjectScope.All
+                                    selectScope(ConversationProjectScope.All)
                                     showFilterMenu = false
                                 }
                             )
@@ -506,7 +488,7 @@ fun ConversationsScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Public, null) },
                                 selected = projectScope == ConversationProjectScope.Global,
                                 onClick = {
-                                    projectScope = ConversationProjectScope.Global
+                                    selectScope(ConversationProjectScope.Global)
                                     showFilterMenu = false
                                 }
                             )
@@ -517,7 +499,7 @@ fun ConversationsScreen(
                                     leadingIcon = { Icon(Icons.Rounded.Folder, null) },
                                     selected = isSel,
                                     onClick = {
-                                        projectScope = ConversationProjectScope.Project(proj.id)
+                                        selectScope(ConversationProjectScope.Project(proj.id))
                                         showFilterMenu = false
                                     }
                                 )
@@ -566,11 +548,12 @@ fun ConversationsScreen(
                         .size(48.dp).semantics { contentDescription = if (viewMode == ThreadListViewMode.WORKSPACES) "切换到时间线" else "切换到工作区" }
                         .clip(CircleShape)
                         .clickable {
-                            viewMode = if (viewMode == ThreadListViewMode.WORKSPACES) {
+                            val nextMode = if (viewMode == ThreadListViewMode.WORKSPACES) {
                                 ThreadListViewMode.TIMELINE
                             } else {
                                 ThreadListViewMode.WORKSPACES
                             }
+                            appState.updatePreferences { it.copy(threadListViewModeRaw = nextMode.name) }
                         },
                     contentAlignment = Alignment.Center
                 ) {

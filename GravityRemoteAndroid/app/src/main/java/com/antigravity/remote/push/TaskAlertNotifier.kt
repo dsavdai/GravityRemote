@@ -123,6 +123,7 @@ internal class TaskAlertNotifier(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_live_island)
+            .setLargeIcon(android.graphics.drawable.Icon.createWithResource(context, R.drawable.antigravity_logo))
             .setContentTitle(alert.title).setContentText(alert.body)
             .setStyle(Notification.BigTextStyle().bigText(alert.body))
             .setVisibility(Notification.VISIBILITY_PRIVATE)

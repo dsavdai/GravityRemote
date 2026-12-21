@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +76,29 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36], qualifiers = "w360dp-h780dp")
 class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun darkSettingsUseHighContrastContent() {
+        var foreground = Color.Unspecified
+        compose.setContent {
+            val context = LocalContext.current
+            val state = remember { AppState(context.applicationContext) }
+            AntigravityTheme(AppAppearanceMode.DARK, dynamicColor = false) {
+                foreground = MaterialTheme.colorScheme.onSurface
+                assertEquals(foreground, LocalContentColor.current)
+                assertTrue(foreground != Color.Black)
+                val background = MaterialTheme.colorScheme.surfaceContainerLow
+                assertTrue((foreground.luminance() + 0.05f) / (background.luminance() + 0.05f) >= 4.5f)
+                SettingsScreen(state)
+            }
+        }
+        for (title in listOf("灵动岛实时通知", "任务完成与待决策推送")) {
+            val results = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            assertEquals(title, foreground, results.single().layoutInput.style.color)
+        }
+    }
 
     @Test
     fun readingSettingsOmitTheMaterialPicker() {

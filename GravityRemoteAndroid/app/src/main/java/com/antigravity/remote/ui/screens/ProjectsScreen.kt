@@ -309,7 +309,7 @@ fun ProjectsScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.secondaryText,
-                                .padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
+                                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
                             )
                         }
                         itemsIndexed(filteredUserProjects, key = { _, project -> project.id }) { index, proj ->

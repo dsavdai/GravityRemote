@@ -66,6 +66,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h780dp")
@@ -87,6 +88,7 @@ class ExpressiveInteractionTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun favoriteModelFitsTwoLinesAt360dp() {
         val model = mutableStateOf<String?>(null)
         compose.setContent {
@@ -115,8 +117,12 @@ class ExpressiveInteractionTest {
             compose.onNodeWithText(expected).assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
             val layout = results.single()
-            assertTrue(expected, layout.lineCount in 1..2 && !layout.hasVisualOverflow)
-            assertTrue(expected, (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+            val details = "$expected: ${layout.lineCount} lines, size=${layout.size}, " +
+                "paragraph=${layout.multiParagraph.width}x${layout.multiParagraph.height}, " +
+                "constraints=${layout.layoutInput.constraints}, font=${layout.layoutInput.style.fontSize}"
+            assertTrue(details, layout.lineCount in 1..2)
+            assertTrue(details, (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+            assertTrue(details, !layout.hasVisualOverflow)
             assertEquals(expected.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
             val cache = compose.onNodeWithText("暂无缓存统计").fetchSemanticsNode().boundsInRoot
             val favorite = compose.onNodeWithText("按用量排序").fetchSemanticsNode().boundsInRoot

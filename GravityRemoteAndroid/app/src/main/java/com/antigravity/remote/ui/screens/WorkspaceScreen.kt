@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -1276,7 +1275,7 @@ private fun KpiCard(
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1287,7 +1286,7 @@ private fun KpiCard(
         }
         Text(
             text = value,
-            modifier = Modifier.weight(1f).wrapContentHeight(),
+            modifier = Modifier.padding(vertical = 6.dp),
             style = valueStyle,
             fontWeight = FontWeight.Bold,
             color = tokens.primaryText,

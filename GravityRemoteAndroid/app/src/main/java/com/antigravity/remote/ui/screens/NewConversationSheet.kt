@@ -199,7 +199,8 @@ fun NewChatScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             AmbientCanvasBackground()
 
-            Column(
+            var composerCardHeight by remember { mutableStateOf(124.dp) }
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = innerPadding.calculateTopPadding())
@@ -209,8 +210,8 @@ fun NewChatScreen(
                 // 纯净空白对话区（零表单、零冗余说教文案），滑动或轻点空白处自动收起输入法
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
+                        .padding(bottom = composerCardHeight)
                         .dismissKeyboardOnScrollOrBlankTap(),
                     contentAlignment = Alignment.Center
                 ) {
@@ -257,6 +258,8 @@ fun NewChatScreen(
 
                 // 底部完全一致的聊天输入岛：直接输入信息发送即开聊
                 MorphingComposerBar(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onComposerCardHeightChanged = { composerCardHeight = it },
                     text = draft,
                     onTextChange = { draft = it },
                     selectedModel = selectedModel,

@@ -475,16 +475,18 @@ fun NativeChatScreen(
             AmbientCanvasBackground()
 
             // 使用 WindowInsets.ime.union(WindowInsets.navigationBars) 彻底修复键盘弹起双倍留白缝隙！
-            Column(
+            var composerCardHeight by remember { mutableStateOf(124.dp) }
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = innerPadding.calculateTopPadding())
-                .consumeWindowInsets(PaddingValues(top = innerPadding.calculateTopPadding()))
+                    .consumeWindowInsets(PaddingValues(top = innerPadding.calculateTopPadding()))
                     .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxSize()
+                        .padding(bottom = composerCardHeight)
                         .dismissKeyboardOnScrollOrBlankTap()
                 ) {
                     LazyColumn(
@@ -710,6 +712,8 @@ fun NativeChatScreen(
                 }
 
                 MorphingComposerBar(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onComposerCardHeightChanged = { composerCardHeight = it },
                     text = draft,
                     onTextChange = { draft = it },
                     selectedModel = selectedModel,

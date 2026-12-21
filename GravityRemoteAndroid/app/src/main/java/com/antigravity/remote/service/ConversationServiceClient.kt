@@ -122,6 +122,18 @@ class ConversationServiceClient {
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
+    internal suspend fun pushRequest(
+        baseURL: String, token: String, action: String, payload: org.json.JSONObject? = null
+    ): org.json.JSONObject {
+        val url = joinUrl(baseURL, "api/v1/push/$action") ?: throw AntigravityApiException.InvalidEndpoint()
+        val builder = Request.Builder().url(url)
+        if (payload != null) builder.post(payload.toString().toRequestBody(jsonMediaType))
+        applyAuthHeaders(builder, token)
+        val (status, body) = execute(baseClient, builder.build())
+        validateHttp(status, body)
+        return org.json.JSONObject(body)
+    }
+
     suspend fun checkHealth(
         baseURL: String,
         token: String?,

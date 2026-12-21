@@ -113,7 +113,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * 「项目」一等公民主页面（列表 + 详情 + 新建/编辑 + Mac 远程目录浏览器 + 代码文件树浏览）
+ * 「项目」一等公民主页面（列表 + 详情 + 新建/编辑 + Mac / Win 远程目录浏览器 + 代码文件树浏览）
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -345,7 +345,7 @@ fun ProjectsScreen(
                                     color = tokens.primaryText
                                 )
                                 Text(
-                                    text = appState.projectsError ?: "你可以直接关联 Mac 上的现有代码目录或新建项目目录。",
+                                    text = appState.projectsError ?: "你可以直接关联 Mac / Win 上的现有代码目录或新建项目目录。",
                                     fontSize = 13.sp,
                                     color = tokens.secondaryText
                                 )
@@ -443,7 +443,7 @@ fun ProjectsScreen(
             onDismissRequest = { deletingProject = null },
             title = { Text("移除项目「${proj.name}」？") },
             text = {
-                Text("仅会从 Antigravity 移除该项目配置记录，不会删除 Mac 上的任何本地代码或文件。")
+                Text("仅会从 Antigravity 移除该项目配置记录，不会删除 Mac / Win 上的任何本地代码或文件。")
             },
             confirmButton = {
                 TextButton(
@@ -1027,7 +1027,7 @@ fun ProjectEditorSheet(
                 OutlinedTextField(
                     value = folderPath,
                     onValueChange = { folderPath = it },
-                    label = { Text("Mac 本地项目目录") },
+                    label = { Text("Mac / Win 本地项目目录") },
                     placeholder = { Text("/Users/.../MyProject") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1039,7 +1039,7 @@ fun ProjectEditorSheet(
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("浏览 Mac 文件夹并选择…")
+                    Text("浏览 Mac / Win 文件夹并选择…")
                 }
             }
 
@@ -1051,7 +1051,7 @@ fun ProjectEditorSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("若目录不存在则自动创建", fontSize = 14.sp, color = tokens.primaryText)
-                        Text("将在 Mac 上自动 mkdir 目标文件夹", fontSize = 12.sp, color = tokens.secondaryText)
+                        Text("将在 Mac / Win 上自动创建目标文件夹", fontSize = 12.sp, color = tokens.secondaryText)
                     }
                     Switch(checked = createDirIfMissing, onCheckedChange = { createDirIfMissing = it })
                 }
@@ -1129,7 +1129,7 @@ fun ProjectEditorSheet(
     }
 }
 
-// MARK: - Mac 远程目录选择器（新建/编辑项目用）
+// MARK: - Mac / Win 远程目录选择器（新建/编辑项目用）
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1184,7 +1184,7 @@ fun RemoteDirectoryPickerSheet(
             topBar = {
                 TopAppBar(
                     windowInsets = TopAppBarDefaults.windowInsets,
-                    title = { Text("选择 Mac 目录", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+                    title = { Text("选择 Mac / Win 目录", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "关闭") }
                     },

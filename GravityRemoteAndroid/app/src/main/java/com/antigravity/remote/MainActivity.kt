@@ -1,6 +1,7 @@
 package com.antigravity.remote
 
 import android.content.Intent
+import com.antigravity.remote.push.TaskAlertNotifier
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -22,6 +23,13 @@ import com.antigravity.remote.ui.RootAppScreen
 import com.antigravity.remote.ui.theme.AntigravityTheme
 
 class MainActivity : ComponentActivity() {
+    private val taskConversation = mutableStateOf<String?>(null)
+    private fun readNotification(intent: Intent) {
+        openIsland.value = intent.action == LiveIslandNotificationBuilder.OPEN
+        taskConversation.value = if (intent.action == TaskAlertNotifier.OPEN)
+            intent.getStringExtra(TaskAlertNotifier.ID)?.takeIf { it.isNotBlank() } else null
+    }
+
     private val openIsland = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,7 +37,7 @@ class MainActivity : ComponentActivity() {
 
         val appState = (application as AntigravityRemoteApplication).appState
         intent?.data?.let { appState.importPairingUri(it) }
-        openIsland.value = savedInstanceState == null && intent.action == LiveIslandNotificationBuilder.OPEN
+        if (savedInstanceState == null) readNotification(intent)
         val sysNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val initialDark = when (appState.preferences.appearanceMode) {
             AppAppearanceMode.SYSTEM -> sysNight
@@ -88,7 +96,10 @@ class MainActivity : ComponentActivity() {
                 surfaceMaterial = prefs.surfaceMaterial,
                 dynamicColor = prefs.dynamicColor
             ) {
-                RootAppScreen(appState, openIsland.value) { openIsland.value = false }
+                RootAppScreen(appState, openIsland.value, taskConversation.value) {
+                    openIsland.value = false
+                    taskConversation.value = null
+                }
             }
         }
     }
@@ -96,7 +107,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openIsland.value = intent.action == LiveIslandNotificationBuilder.OPEN
+        readNotification(intent)
         val appState = (application as AntigravityRemoteApplication).appState
         intent.data?.let { appState.importPairingUri(it) }
     }

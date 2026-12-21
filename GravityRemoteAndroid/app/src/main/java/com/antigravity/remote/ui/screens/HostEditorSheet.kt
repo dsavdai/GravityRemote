@@ -536,7 +536,7 @@ private fun HostManualFormContent(
         OutlinedTextField(
             value = name,
             onValueChange = onNameChange,
-            label = { Text("设备名称（例如 我的 Mac）") },
+            label = { Text("设备名称（例如 我的 Mac / Win）") },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth()

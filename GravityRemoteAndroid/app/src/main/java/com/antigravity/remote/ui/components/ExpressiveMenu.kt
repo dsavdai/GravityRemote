@@ -33,13 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.window.PopupProperties
 
 internal val MenuShape = RoundedCornerShape(20.dp)
 internal val MenuTonalElevation = 3.dp
@@ -55,6 +56,7 @@ internal fun ExpressiveMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 4.dp),
+    properties: PopupProperties = PopupProperties(focusable = true),
     content: @Composable ColumnScope.() -> Unit
 ) {
     DropdownMenu(
@@ -62,6 +64,7 @@ internal fun ExpressiveMenu(
         onDismissRequest = onDismissRequest,
         modifier = modifier.widthIn(min = 176.dp, max = 280.dp),
         offset = offset,
+        properties = properties,
         shape = MenuShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = MenuTonalElevation,

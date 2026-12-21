@@ -104,8 +104,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -160,7 +158,6 @@ fun WorkspaceScreen(
     val tokens = LocalSurfaceTokens.current
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
     val navBarInsets = WindowInsets.navigationBars
     // 数学保证：底部偏移始终等于 max(imeBottom, navBarBottom + reservedBottomBarDp)
@@ -405,14 +402,7 @@ fun WorkspaceScreen(
                     onTapProjectSelector = { showQuickProjectPicker = true },
                     onSend = { launchQuickConversation() },
                     onStop = {},
-                    modifier = Modifier.onSizeChanged { size ->
-                        if (size.height > 0) {
-                            val measured = with(density) { size.height.toDp() }
-                            if (kotlin.math.abs((measured - composerHeightDp).value) > 2f) {
-                                composerHeightDp = measured
-                            }
-                        }
-                    }
+                    onComposerCardHeightChanged = { composerHeightDp = it }
                 )
             }
         }

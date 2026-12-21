@@ -351,7 +351,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                 }
             }
 
-            SectionHeader("灵动岛 / 实时更新")
+            SectionHeader("通知与实时推送")
             SettingsCard(grouped = true) { IslandSettings(appState) }
 
             SectionHeader("模型与偏好")
@@ -643,7 +643,8 @@ private fun IslandSettings(appState: AppState) {
     val tokens = LocalSurfaceTokens.current
     val island = appState.island
     val enabled = appState.preferences.liveIslandEnabled
-    var testAfterGrant by remember { mutableStateOf(false) }
+    var testAfterGrant by rememberSaveable { mutableStateOf(false) }
+    var taskTestAfterGrant by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         island.refreshPermissions()
         onPauseOrDispose { }
@@ -667,13 +668,16 @@ private fun IslandSettings(appState: AppState) {
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         island.refreshPermissions()
         if (granted && testAfterGrant) island.test(true)
+        if (granted && taskTestAfterGrant) appState.testTaskAlert()
+        taskTestAfterGrant = false
         if (!granted) openSettings(false)
         testAfterGrant = false
     }
-    fun authorize(test: Boolean) {
+    fun authorize(test: Boolean, taskTest: Boolean = false) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            taskTestAfterGrant = taskTest
             testAfterGrant = test
             request.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -721,9 +725,13 @@ private fun IslandSettings(appState: AppState) {
             Modifier.fillMaxWidth().settingSurface().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            IslandBadge("通知权限", if (island.allowed) "已允许" else "未开启", island.allowed)
+            IslandBadge("通知权限", if (island.allowed) "已允许" else "未开启", island.allowed,
+                onClick = if (!island.allowed) ({ authorize(false) }) else null,
+                onClickLabel = "申请通知权限")
             IslandBadge("canPostPromotedNotifications()",
-                island.promotionAllowed?.toString() ?: "需 Android 16", island.promotionAllowed)
+                island.promotionAllowed?.toString() ?: "需 Android 16", island.promotionAllowed,
+                onClick = if (island.promotionAllowed == false) ({ openSettings(true) }) else null,
+                onClickLabel = "允许实时更新")
             IslandBadge("hasPromotableCharacteristics()",
                 island.promotable?.toString() ?: if (Build.VERSION.SDK_INT < 36) "需 Android 16" else "未发送",
                 island.promotable)
@@ -738,6 +746,33 @@ private fun IslandSettings(appState: AppState) {
             )
         }
     }
+    val alerts = appState.preferences.taskAlertsEnabled
+    Row(
+        Modifier.fillMaxWidth().settingSurface()
+            .toggleable(value = alerts, role = Role.Switch, onValueChange = { value ->
+                appState.updatePreferences { it.copy(taskAlertsEnabled = value) }
+                if (value && !island.allowed) authorize(false)
+            })
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("任务完成与待决策推送", style = MaterialTheme.typography.bodyLarge)
+            Text(when {
+                !alerts -> "已关闭"
+                !island.allowed -> "已开启 · 待授权"
+                appState.fcmReady -> "已开启 · FCM 远程唤醒就绪"
+                else -> "已开启 · 本地通知"
+            }, style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
+        }
+        Switch(checked = alerts, onCheckedChange = null)
+    }
+    TextButton(
+        onClick = {
+            if (island.allowed) appState.testTaskAlert() else authorize(false, taskTest = true)
+        },
+        modifier = Modifier.fillMaxWidth().settingSurface()
+    ) { Text("发送测试推送") }
 }
 
 @Composable
@@ -787,7 +822,10 @@ internal fun IslandSettingsMenu(
 }
 
 @Composable
-private fun IslandBadge(label: String, value: String, ok: Boolean?) {
+internal fun IslandBadge(
+    label: String, value: String, ok: Boolean?,
+    onClick: (() -> Unit)? = null, onClickLabel: String? = null
+) {
     val tokens = LocalSurfaceTokens.current
     val bg = when (ok) {
         true -> tokens.successBg
@@ -799,7 +837,9 @@ private fun IslandBadge(label: String, value: String, ok: Boolean?) {
         false -> tokens.dangerText
         null -> tokens.secondaryText
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val action = if (onClick == null) Modifier else Modifier
+        .clickable(onClickLabel = onClickLabel, onClick = onClick).heightIn(min = 48.dp)
+    Row(Modifier.fillMaxWidth().then(action), verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 12.sp, color = tokens.secondaryText, modifier = Modifier.weight(1f))
         Text(value, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg,
             modifier = Modifier.background(bg, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp))

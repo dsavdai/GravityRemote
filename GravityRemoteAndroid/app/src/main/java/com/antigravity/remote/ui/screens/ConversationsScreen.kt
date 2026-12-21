@@ -652,7 +652,7 @@ fun ConversationsScreen(
                     EmptyStatusBox(
                         icon = { Icon(Icons.Rounded.Computer, null, tint = tokens.accentColor, modifier = Modifier.size(42.dp)) },
                         title = "尚未连接电脑",
-                        subtitle = "请先在「设置」中配对或选择一台 Mac 主机。",
+                        subtitle = "请先在「设置」中配对或选择一台 Mac / Win 主机。",
                         actionText = "重新连接",
                         onAction = { scope.launch { appState.connectActiveHost() } }
                     )
@@ -982,7 +982,7 @@ fun ConversationsScreen(
         AlertDialog(
             onDismissRequest = { deletingProject = null },
             title = { Text("移除项目「${proj.name}」？") },
-            text = { Text("仅移除项目与目录绑定关系，不会删除 Mac 上的任何本地代码或历史会话。") },
+            text = { Text("仅移除项目与目录绑定关系，不会删除 Mac / Win 上的任何本地代码或历史会话。") },
             confirmButton = {
                 TextButton(
                     onClick = {

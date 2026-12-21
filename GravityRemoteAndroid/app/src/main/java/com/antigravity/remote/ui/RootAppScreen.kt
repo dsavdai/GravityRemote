@@ -96,17 +96,20 @@ private object Route {
 private val BackEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 
 @Composable
-fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () -> Unit) {
+fun RootAppScreen(
+    appState: AppState, openIsland: Boolean, taskConversation: String? = null,
+    onNotificationOpened: () -> Unit
+) {
     val tokens = LocalSurfaceTokens.current
     val navController = rememberNavController()
-    LaunchedEffect(openIsland) {
-        if (openIsland) {
-            val id = appState.island.content.value?.conversationId
+    LaunchedEffect(openIsland, taskConversation) {
+        if (openIsland || taskConversation != null) {
+            val id = taskConversation ?: appState.island.content.value?.conversationId
             navController.navigate(id?.let { Route.chat(it) } ?: Route.RUNNING) {
                 popUpTo(Route.MAIN)
                 launchSingleTop = true
             }
-            onIslandOpened()
+            onNotificationOpened()
         }
     }
     val stateHolder = rememberSaveableStateHolder()

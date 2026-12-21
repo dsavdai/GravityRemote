@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,13 +69,17 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.ConversationTelemetry
 import com.antigravity.remote.model.OrchestratorPlannerModel
@@ -126,7 +131,8 @@ fun MorphingComposerBar(
     onOpenContextSheet: (() -> Unit)? = null,
     onSend: () -> Unit,
     onStop: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onComposerCardHeightChanged: ((Dp) -> Unit)? = null
 ) {
     val tokens = LocalSurfaceTokens.current
     val context = LocalContext.current
@@ -137,6 +143,11 @@ fun MorphingComposerBar(
     var showModelSheet by remember { mutableStateOf(false) }
     var showContextSheet by remember { mutableStateOf(false) }
     var showAttachMenu by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = showAttachMenu) { events ->
+        events.collect { }
+        showAttachMenu = false
+    }
+    val density = LocalDensity.current
     var isImportingAttachments by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
@@ -232,7 +243,7 @@ fun MorphingComposerBar(
     ) {
         AnimatedVisibility(
             visible = showSlashDeck,
-            modifier = slashBack,
+            modifier = slashBack.weight(1f, fill = false),
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom)
         ) {
@@ -259,6 +270,9 @@ fun MorphingComposerBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { size ->
+                    onComposerCardHeightChanged?.invoke(with(density) { size.height.toDp() } + 12.dp)
+                }
                 .shadow(4.dp, composerShape, clip = false)
                 .clip(composerShape)
                 .background(tokens.composerSurface)
@@ -313,7 +327,7 @@ fun MorphingComposerBar(
 
             // 上排输入主行
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -345,7 +359,8 @@ fun MorphingComposerBar(
                         maxLines = 6,
                         cursorBrush = SolidColor(tokens.accentColor),
                         modifier = Modifier
-                            .fillMaxWidth().heightIn(min = 48.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp, max = if (attachments.isNotEmpty()) 104.dp else 136.dp)
                             .semantics { contentDescription = placeholder }
                             .padding(vertical = 12.dp)
                             .focusRequester(focusRequester)
@@ -455,6 +470,9 @@ fun MorphingComposerBar(
 
                         ExpressiveMenu(
                             expanded = showAttachMenu,
+                            properties = PopupProperties(
+                                focusable = false, dismissOnBackPress = true, dismissOnClickOutside = true
+                            ),
                             onDismissRequest = { showAttachMenu = false }
                         ) {
                             ExpressiveMenuItem(
@@ -671,7 +689,8 @@ private fun PendingAttachmentsStrip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         attachments.forEach { att ->
-            Box(modifier = Modifier.padding(top = 4.dp, end = 4.dp)) {
+            Box {
+                val preview = Modifier.padding(top = 6.dp, end = 6.dp)
                 if (att.isImage) {
                     val thumbKey = "att:${att.id}"
                     var bmp by remember(att.id) { mutableStateOf<ImageBitmap?>(ImageDecodeCache.getCached(thumbKey, 256)) }
@@ -682,7 +701,7 @@ private fun PendingAttachmentsStrip(
                     }
                     val shape = RoundedCornerShape(10.dp)
                     Box(
-                        modifier = Modifier
+                        modifier = preview
                             .size(52.dp)
                             .clip(shape)
                             .background(tokens.subtleFill)
@@ -703,7 +722,7 @@ private fun PendingAttachmentsStrip(
                 } else {
                     val shape = RoundedCornerShape(10.dp)
                     Row(
-                        modifier = Modifier
+                        modifier = preview
                             .height(52.dp)
                             .clip(shape)
                             .background(tokens.subtleFill)
@@ -736,17 +755,19 @@ private fun PendingAttachmentsStrip(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(48.dp)
-                        .clickable { onRemove(att.id) }.padding(12.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.inverseSurface),
-
+                        .size(32.dp)
+                        .clickable { onRemove(att.id) }
+                        .padding(start = 12.dp, bottom = 12.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.inverseSurface)
+                        .border(1.dp, tokens.composerSurface, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "移除附件",
                         tint = MaterialTheme.colorScheme.inverseOnSurface,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                 }
             }

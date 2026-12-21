@@ -1,13 +1,9 @@
 package com.antigravity.remote.ui.screens
 
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.performTextInput
-import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,22 +12,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.longClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
@@ -40,6 +43,7 @@ import com.antigravity.remote.model.AppAppearanceMode
 import com.antigravity.remote.model.ContextWindowTelemetry
 import com.antigravity.remote.model.ConversationTelemetry
 import com.antigravity.remote.model.OrchestratorPlannerModel
+import com.antigravity.remote.model.PendingComposerAttachment
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.model.SurfaceMaterialPreference
 import com.antigravity.remote.model.ThinkingEffortLevel
@@ -125,16 +129,96 @@ class ExpressiveInteractionTest {
     }
 
     @Composable
-    private fun Composer(model: AntigravityModel, fraction: Double) {
+    private fun Composer(
+        model: AntigravityModel, fraction: Double,
+        modifier: Modifier = Modifier,
+        height: (Dp) -> Unit = {},
+        text: String = "",
+        attachments: List<PendingComposerAttachment> = emptyList(),
+        onAttachmentsChange: (List<PendingComposerAttachment>) -> Unit = {}
+    ) {
         MorphingComposerBar(
-            text = "", onTextChange = {}, placeholder = "消息", isStreaming = false,
+            modifier = modifier, onComposerCardHeightChanged = height, attachments = attachments,
+            text = text, onTextChange = {}, placeholder = "消息", isStreaming = false,
             selectedModel = model, onSelectModel = {},
             selectedEffort = ThinkingEffortLevel.MEDIUM, onSelectEffort = {},
             selectedOrchestratorPlanner = OrchestratorPlannerModel.NEON, onSelectOrchestratorPlanner = {},
             telemetry = ConversationTelemetry("test", context = ContextWindowTelemetry(usedFraction = fraction)),
             selectedProjectName = "long project name with many words", onTapProjectSelector = {},
-            onAttachmentsChange = {}, onSend = {}, onStop = {}
+            onAttachmentsChange = onAttachmentsChange, onSend = {}, onStop = {}
         )
+    }
+
+    @Test
+    fun disabledNotificationBadgeRequestsPermission() {
+        var requested = false
+        compose.setContent {
+            IslandBadge("通知权限", "未开启", false, { requested = true }, "申请通知权限")
+        }
+        compose.onNodeWithText("未开启").performClick()
+        compose.runOnIdle { assertTrue(requested) }
+    }
+
+    @Test
+    fun attachmentPopupPreservesInputFocusAndBackDismisses() {
+        lateinit var dispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            Composer(AntigravityModel.GEMINI_4_CARBON, 0.43)
+        }
+        val input = compose.onNode(hasSetTextAction())
+        input.performClick().assertIsFocused()
+        compose.onNodeWithContentDescription("添加附件").performClick()
+        compose.onNodeWithText("相册图片").assertExists()
+        input.assertIsFocused()
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.onNodeWithText("相册图片").assertDoesNotExist()
+        input.assertIsFocused()
+    }
+
+    @Test
+    fun slashPillsFloatWithoutMovingTheComposer() {
+        var height = 0.dp
+        compose.setContent {
+            Box(Modifier.fillMaxSize()) {
+                Composer(AntigravityModel.GEMINI_4_CARBON, 0.43, Modifier.align(Alignment.BottomCenter),
+                    height = { height = it })
+            }
+        }
+        val plus = compose.onNodeWithContentDescription("添加附件")
+        val before = plus.fetchSemanticsNode().boundsInRoot
+        val base = compose.runOnIdle { height }
+        assertTrue(base > 0.dp)
+        compose.onNodeWithContentDescription("打开指令菜单").performClick()
+        val plan = compose.onNodeWithText("/plan").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val goal = compose.onNodeWithText("/goal").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(plan.right < goal.left && plan.top == goal.top)
+        assertEquals(before, plus.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { assertEquals(base, height) }
+        compose.onNodeWithText("/goal").performClick()
+        compose.onNodeWithText("/plan").assertDoesNotExist()
+    }
+
+    @Test
+    fun longDraftLeavesRoomForToolbarAndCornerRemoval() {
+        val file = PendingComposerAttachment(fileName = "preview.txt", mimeType = "text/plain",
+            data = byteArrayOf(1), isImage = false)
+        var removed = false
+        compose.setContent {
+            Composer(AntigravityModel.GEMINI_4_CARBON, 0.43, text = "line\n".repeat(30),
+                attachments = listOf(file), onAttachmentsChange = { removed = it.isEmpty() })
+        }
+        val close = compose.onNodeWithContentDescription("移除附件")
+        val badge = close.fetchSemanticsNode().boundsInRoot
+        val label = compose.onNodeWithText(file.fileName).fetchSemanticsNode().boundsInRoot
+        val field = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        with(compose.density) {
+            assertTrue(badge.width <= 32.dp.roundToPx() && badge.right > label.right && badge.top < label.top)
+            assertTrue(field.height <= 104.dp.roundToPx())
+        }
+        compose.onNodeWithContentDescription("添加附件").assertIsDisplayed()
+        close.performClick()
+        compose.runOnIdle { assertTrue(removed) }
     }
 
     @Test
@@ -189,6 +273,7 @@ class ExpressiveInteractionTest {
             dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             ConversationsScreen(state, 0.dp, {}, {}, {})
         }
+        compose.onNodeWithText("请先在「设置」中配对或选择一台 Mac / Win 主机。").assertIsDisplayed()
         compose.onNodeWithContentDescription("搜索会话").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("needle")
         compose.onNodeWithText("needle").assertExists()

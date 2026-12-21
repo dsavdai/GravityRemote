@@ -1,5 +1,9 @@
 package com.antigravity.remote.state
 
+import com.antigravity.remote.push.PushNotificationManager
+import com.antigravity.remote.push.TaskAlert
+import com.antigravity.remote.push.TaskAlertNotifier
+import com.antigravity.remote.push.TaskTransitions
 import com.antigravity.remote.island.LiveIslandController
 import com.antigravity.remote.island.islandTasks
 
@@ -112,6 +116,12 @@ class AppState(private val context: Context) {
     internal val liveTasks
         get() = islandTasks(conversations, studioOverview.takeIf { liveStudioAvailable })
     var viewingConversationId by mutableStateOf<String?>(null)
+    internal val taskAlerts = TaskAlertNotifier(context, { preferences.taskAlertsEnabled },
+        { viewingConversationId.takeIf { isSceneActive } })
+    private val transitions = TaskTransitions()
+    private val pushLock = Mutex()
+    private var pushToken by mutableStateOf<String?>(null)
+    val fcmReady: Boolean get() = pushToken != null && directHealth.isConnected
     var networkSnapshot by mutableStateOf(networkMonitor.snapshot.value)
 
     var selectedConversationProjectFilter by mutableStateOf<String?>(null)
@@ -625,8 +635,61 @@ class AppState(private val context: Context) {
     // MARK: - Preferences Update
 
     fun updatePreferences(transform: (AppPreferences) -> AppPreferences) {
+        val alerts = preferences.taskAlertsEnabled
         preferences = transform(preferences)
         persistPreferences()
+        if (alerts != preferences.taskAlertsEnabled) {
+            pushToken = null
+            scope.launch { syncPush() }
+        }
+    }
+
+    internal suspend fun syncPush(newToken: String? = null) {
+        pushLock.withLock {
+            val host = selectedHost ?: return
+            val base = effectiveBaseURL ?: return
+            val enabled = preferences.taskAlertsEnabled
+            val deviceToken = try {
+                PushNotificationManager.sync(context, apiClient, base, token(host), enabled, newToken)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Exception) {
+                null // Older bridges and devices without Play services still support local alerts.
+            }
+            if (selectedHostId == host.id && enabled == preferences.taskAlertsEnabled) {
+                pushToken = deviceToken
+            }
+        }
+    }
+
+    fun testTaskAlert() {
+        scope.launch {
+            if (directHealth.isConnected && pushToken == null) syncPush()
+            val host = selectedHost
+            val base = effectiveBaseURL
+            val deviceToken = pushToken
+            if (host != null && base != null && deviceToken != null && directHealth.isConnected) {
+                try {
+                    val result = apiClient.pushRequest(base, token(host), "test",
+                        org.json.JSONObject().put("token", deviceToken))
+                    if (result.optBoolean("ok")) {
+                        showBanner("已发送 FCM 测试推送")
+                        return@launch
+                    }
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Exception) {
+                    // Fall back to the local channel below.
+                }
+            }
+            val posted = taskAlerts.post(TaskAlert("task_test", "", UUID.randomUUID().toString(),
+                "🔔 本地通知测试 · GravityRemote", "任务通知已开启。本次测试未使用 FCM 远程唤醒。"))
+            showBanner(if (posted) "已发送本地测试通知" else "请在系统设置中开启任务通知")
+        }
+    }
+
+    private fun observeTasks(rows: List<RemoteConversation>) {
+        transitions.observe(rows) { taskAlerts.post(it) }
     }
 
     // MARK: - Studio Filter Controls
@@ -705,6 +768,8 @@ class AppState(private val context: Context) {
         streamingConversationIds = emptySet()
         loadingHistoryConversationIds = emptySet()
         historyErrorByConversation = emptyMap()
+        transitions.reset()
+        pushToken = null
         conversations = emptyList()
         isLoadingConversations = false
         conversationsNextPageToken = null
@@ -744,7 +809,7 @@ class AppState(private val context: Context) {
         val lan = uri.getQueryParameter("lan")?.trim().orEmpty()
         val remote = uri.getQueryParameter("remote")?.trim().orEmpty()
         if (lan.isEmpty() && remote.isEmpty()) return
-        val hostName = uri.getQueryParameter("name")?.trim().orEmpty().ifBlank { "我的 Mac" }
+        val hostName = uri.getQueryParameter("name")?.trim().orEmpty().ifBlank { "我的 Mac / Win" }
         val token = uri.getQueryParameter("token")?.trim().orEmpty()
         val existing = hosts.firstOrNull { h ->
             (lan.isNotEmpty() && h.baseURLString.equals(lan, ignoreCase = true)) ||
@@ -986,6 +1051,7 @@ class AppState(private val context: Context) {
         hostHealthSummary = health
         isAntigravityOnline = health.antigravityOnline ?: health.languageServerConnected ?: false
         directHealth = ConnectionHealth.Connected(latencyMs)
+        scope.launch { syncPush() }
         consecutiveOfflineChecks = 0
 
         val cur = hosts.toMutableList()
@@ -1264,6 +1330,7 @@ class AppState(private val context: Context) {
                 hasMoreConversations = nextToken != null
                 incoming
             }
+            observeTasks(incoming)
             if (mergedList != conversations) {
                 conversations = mergedList
             }
@@ -1311,6 +1378,7 @@ class AppState(private val context: Context) {
             val existingIds = conversations.map { it.id }.toSet()
             val appended = incoming.filterNot { existingIds.contains(it.id) }
             if (appended.isNotEmpty()) {
+                observeTasks(appended)
                 conversations = conversations + appended
                 loadedExtraConversationPages = true
             }
@@ -2494,7 +2562,7 @@ class AppState(private val context: Context) {
                 if (selectedHostId != expectedHostId || connectionGeneration != expectedConnGen) return@launch
                 if (resp.applied == false || resp.desktopRequired == true) {
                     rollbackApprovalDecision()
-                    showBanner(resp.message ?: "当前操作需在 Mac 桌面端完成确认")
+                    showBanner(resp.message ?: "当前操作需在 Mac / Win 桌面端完成确认")
                 }
             } catch (c: CancellationException) {
                 throw c
@@ -2726,6 +2794,13 @@ class AppState(private val context: Context) {
         flushStreamDeltaBuffer(conversationId)
 
         val now = System.currentTimeMillis()
+        if (event.askQuestion?.status == "waiting" || event.type == "approval_request") {
+            conversations.firstOrNull { it.id == conversationId }?.let { row ->
+                val state = (row.state ?: ConversationState()).copy(needsDecision = true,
+                    taskEventEpoch = event.toolId ?: assistantMessageId)
+                observeTasks(listOf(row.copy(state = state)))
+            }
+        }
         if (event.askQuestion != null) {
             val messages = messagesByConversation[conversationId].orEmpty()
             val target = messages.lastOrNull { msg -> msg.toolCalls.any { it.id == event.toolId } }
@@ -3276,6 +3351,8 @@ class AppState(private val context: Context) {
         val mutable = conversations.toMutableList()
         mutable[idx] = cur.copy(state = nextState)
         conversations = mutable
+        // The stream may close on error or while waiting. Confirm idle via the server refresh.
+        if (state.isActive) observeTasks(listOf(mutable[idx]))
     }
 
     // MARK: - Lifecycle, Network & Adaptive Live Sync Engine

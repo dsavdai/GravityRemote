@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,11 +13,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +41,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -445,31 +445,33 @@ fun SlashCommandDeck(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
+    LazyRow(
         modifier = modifier.fillMaxWidth(),
-        shape = MenuShape,
-        color = colors.surfaceContainerLow,
-        border = menuBorder(),
-        tonalElevation = MenuTonalElevation,
-        shadowElevation = MenuShadowElevation
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
     ) {
-        LazyColumn(
-            modifier = Modifier.heightIn(max = 208.dp),
-            contentPadding = PaddingValues(vertical = 8.dp)
-        ) {
-            items(SlashCommandDefinition.builtIn, key = { it.id }) { item ->
-                ExpressiveMenuItem(
-                    leadingIcon = { Icon(slashIcon(item.iconKey), contentDescription = null) },
-                    text = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.command.trim(), fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.SemiBold, color = colors.primary)
-                            Text(item.title, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    },
-                    onClick = { onSelect(item) }
-                )
+        items(SlashCommandDefinition.builtIn, key = { it.id }) { item ->
+            Surface(
+                onClick = { onSelect(item) },
+                shape = CircleShape,
+                color = colors.surfaceContainerHigh,
+                tonalElevation = 3.dp,
+                shadowElevation = 6.dp,
+                border = BorderStroke(0.8.dp, colors.outlineVariant.copy(alpha = 0.55f))
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(slashIcon(item.iconKey), null, Modifier.size(18.dp), tint = colors.primary)
+                    Column {
+                        Text(item.command.trim(), style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                        Text(item.title, style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant)
+                    }
+                }
             }
         }
     }

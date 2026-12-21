@@ -39,6 +39,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+# Both launch scripts execute this file directly, outside a Python package.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from fcm_push import FcmPushManager
+
 if __package__:
     from . import windows_runtime as win, console_backend as CONSOLE_BACKEND
     from .mdns import Advertisement
@@ -2394,6 +2399,9 @@ class StudioEngine:
             if immediate_changed:
                 self._revision += 1
                 self._dirty_cache = True
+
+        if trajs_resp is not None:
+            PUSH.observe(activity_by_id)
 
         # 按最近更新优先增量拉取（单轮最多拉取 8 个避免阻塞，剩余下轮快速补齐）
         stale.sort(key=lambda it: it[1]["lastModifiedSec"], reverse=True)
@@ -5446,7 +5454,7 @@ def _read_tail_lines(path: Path, max_bytes: int) -> list[str]:
     return chunk.decode("utf-8", errors="ignore").splitlines()
 
 
-def _extract_latest_preview_from_lines(lines: list[str]) -> str | None:
+def _extract_latest_preview_from_lines(lines: list[str], assistant_only: bool = False) -> str | None:
     for line in reversed(lines):
         if not line.strip():
             continue
@@ -5463,6 +5471,8 @@ def _extract_latest_preview_from_lines(lines: list[str]) -> str | None:
             if cleaned:
                 return cleaned
         elif step_type == "USER_INPUT":
+            if assistant_only:
+                return None
             user_text = extract_user_text(obj.get("content") or "")
             if not user_text:
                 continue
@@ -5587,6 +5597,8 @@ def enrich_conversation_preview(conv: dict[str, Any]) -> None:
         state["activityMode"] = act.get("activityMode") or ("running" if not is_idle else "idle")
         state["hasUnread"] = bool(act.get("hasUnread"))
         state["needsDecision"] = bool(act.get("needsDecision"))
+        if act.get("updatedAt"):
+            state["taskEventEpoch"] = str(act["updatedAt"])
         if act.get("attentionKind"):
             state["attentionKind"] = act["attentionKind"]
         if act.get("attentionLabel"):
@@ -5635,7 +5647,20 @@ def enrich_conversation_list_bytes(resp_bytes: bytes) -> bytes:
     return resp_bytes
 
 
+def _push_preview(cid: str) -> str | None:
+    folder = _safe_brain_subpath(cid, ".system_generated", "logs")
+    if folder:
+        for name in ("transcript.jsonl", "transcript_full.jsonl"):
+            try:
+                lines = _read_tail_lines(folder / name, 256 * 1024)
+                return _extract_latest_preview_from_lines(lines, assistant_only=True)
+            except OSError:
+                continue
+    return None
+
+
 STORE = LocalStore()
+PUSH = FcmPushManager(DATA_DIR, _push_preview)
 STUDIO = StudioEngine(LS_CLIENT)
 HISTORY_CACHE = TrajectoryHistoryCache()
 
@@ -8076,6 +8101,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if not self._authorized():
             return
 
+        if path == "/api/v1/push/config":
+            self._send_json(PUSH.config())
+            return
+
         if path == "/api/v1/update/check":
             force = (qs.get("force") or ["0"])[0] in ("1", "true", "True")
             if CONSOLE_BACKEND is not None:
@@ -8566,6 +8595,20 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         if not self._authorized():
+            return
+
+        if path in ("/api/v1/push/register", "/api/v1/push/test"):
+            data, raw, too_large = self._read_json()
+            if too_large:
+                self._send_payload_too_large()
+                return
+            if not data and raw.strip() != b"{}":
+                self._send_json({"ok": False, "message": "无效的请求"}, HTTPStatus.BAD_REQUEST)
+                return
+            try:
+                self._send_json(PUSH.register(data) if path.endswith("/register") else PUSH.test(data))
+            except OSError:
+                self._send_json({"ok": False, "message": "无法保存设备"}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
 
         if path == "/api/v1/projects":

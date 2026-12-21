@@ -53,6 +53,10 @@ import com.antigravity.remote.model.ContextWindowTelemetry
 import com.antigravity.remote.model.ConversationTelemetry
 import com.antigravity.remote.model.OrchestratorPlannerModel
 import com.antigravity.remote.model.PendingComposerAttachment
+import com.antigravity.remote.ui.RootAppScreen
+import com.antigravity.remote.ui.pageTransform
+import com.antigravity.remote.model.ConversationRunState
+import com.antigravity.remote.model.ConversationState
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.model.StudioOverview
 import com.antigravity.remote.model.SurfaceMaterialPreference
@@ -76,6 +80,66 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36], qualifiers = "w360dp-h780dp")
 class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun pageBackMirrorsEdgesAndClampsGeometry() {
+        val start = pageTransform(-0.1f, BackEventCompat.EDGE_LEFT)
+        assertEquals(1f, start.scale, 0f)
+        assertEquals(0f, start.radiusDp, 0f)
+        for (p in listOf(0.5f, 1f, 1.2f)) {
+            val left = pageTransform(p, BackEventCompat.EDGE_LEFT)
+            val right = pageTransform(p, BackEventCompat.EDGE_RIGHT)
+            assertTrue(left.offsetFraction > 0f)
+            assertEquals(-left.offsetFraction, right.offsetFraction, 0f)
+            assertEquals(if (p < 1f) 0.93f else 0.86f, right.scale, 0.001f)
+            assertEquals(if (p < 1f) 14f else 28f, left.radiusDp, 0f)
+        }
+    }
+
+    @Test
+    fun runningCardEntersChatAndCancelledBackKeepsItOpen() {
+        lateinit var dispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            val context = LocalContext.current
+            val state = remember {
+                AppState(context.applicationContext).apply {
+                    // Seed the offline repository without pairing a bridge.
+                    val field = AppState::class.java.getDeclaredField("conversations\$delegate")
+                    field.isAccessible = true
+                    @Suppress("UNCHECKED_CAST")
+                    val rows = field.get(this) as androidx.compose.runtime.MutableState<List<RemoteConversation>>
+                    rows.value = listOf(RemoteConversation("card", state = ConversationState(
+                        summary = "Motion test", runState = ConversationRunState.RUNNING
+                    )))
+                }
+            }
+            dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            AntigravityTheme(AppAppearanceMode.LIGHT, dynamicColor = false) {
+                RootAppScreen(state, openIsland = true) {}
+            }
+        }
+        compose.onAllNodesWithText("Motion test")[0].performClick()
+        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
+        compose.runOnIdle {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(360f, 40f, 0f, BackEventCompat.EDGE_RIGHT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(210f, 70f, 0.7f, BackEventCompat.EDGE_RIGHT))
+        }
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("打开指令菜单").assertDoesNotExist()
+        compose.onAllNodesWithText("Motion test")[0].assertIsDisplayed()
+    }
+
+    @Test
+    fun chatRendersWithoutNavigationScopes() {
+        compose.setContent {
+            val context = LocalContext.current
+            val state = remember { AppState(context.applicationContext) }
+            NativeChatScreen(state, "standalone", {})
+        }
+        compose.onNodeWithContentDescription("返回").assertIsDisplayed()
+    }
 
     @Test
     fun darkSettingsUseHighContrastContent() {

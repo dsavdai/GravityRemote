@@ -17,15 +17,15 @@ class GitHubUpdateCheckerTest {
             """[
                 {"tag_name":"md3-v9.0.0","draft":true},
                 {"tag_name":"v8.0.0","target_commitish":"main"},
-                {"tag_name":"md3-v1.2.0-abcdef0","target_commitish":"feat/md3-expressive",
+                {"tag_name":"md3-v1.2.1-abcdef0","target_commitish":"feat/md3-expressive",
                  "prerelease":true,"body":"更新说明","assets":[
                     {"browser_download_url":"https://example.org/ordinary.apk"},
                     {"name":"MD3.zip","browser_download_url":"https://example.org/MD3.zip"},
                     {"name":"Remote-MD3.APK","browser_download_url":"https://example.org/download.apk"}
                  ]}
-            ]""", "1.1.1"
+            ]""", "1.2.0"
         )
-        assertEquals("发现新版本 v1.2.0", result.title)
+        assertEquals("发现新版本 v1.2.1", result.title)
         assertEquals("更新说明", result.message)
         assertEquals("https://example.org/download.apk", result.downloadUrl)
     }
@@ -39,7 +39,7 @@ class GitHubUpdateCheckerTest {
                  "assets":[{"browser_download_url":"https://example.org/md3.zip"}],
                  "html_url":"https://example.org/first"},
                 {"tag_name":"md3-v1.10.0","html_url":"https://example.org/second"}
-            ]""", "1.1.1"
+            ]""", "1.2.0"
         )
         assertEquals("发现新版本 v1.10.0", result.title)
         assertEquals("https://example.org/first", result.downloadUrl)
@@ -60,9 +60,9 @@ class GitHubUpdateCheckerTest {
     @Test
     fun missingVersionsDoNotClaimAppIsCurrent() {
         for (json in listOf("[]", """[{"tag_name":"md3-nightly"}]""")) {
-            val result = parseBranchReleaseUpdate(json, "1.1.1")
+            val result = parseBranchReleaseUpdate(json, "1.2.0")
             assertEquals("版本检查", result.title)
-            assertTrue(result.message.contains("v1.1.1（dsavdai/GravityRemote · feat/md3-expressive）"))
+            assertTrue(result.message.contains("v1.2.0（dsavdai/GravityRemote · feat/md3-expressive）"))
             assertNull(result.downloadUrl)
         }
     }

@@ -9,9 +9,8 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,6 +101,12 @@ fun RootAppScreen(
 ) {
     val tokens = LocalSurfaceTokens.current
     val navController = rememberNavController()
+    val motion = remember { NavigationMotion() }
+    fun openCard(conv: RemoteConversation) {
+        navController.navigate(Route.chat(conv.id))
+        val entry = navController.currentBackStackEntry
+        motion.target = motion.pending?.let { anchor -> entry?.id?.let { it to anchor } }
+    }
     LaunchedEffect(openIsland, taskConversation) {
         if (openIsland || taskConversation != null) {
             val id = taskConversation ?: appState.island.content.value?.conversationId
@@ -138,131 +143,133 @@ fun RootAppScreen(
             .background(tokens.canvasBackground)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
-        NavHost(
-            navController = navController,
-            startDestination = Route.MAIN,
-            enterTransition = {
-                slideInHorizontally(
-                    animationSpec = ExpressiveMotion.spatial(),
-                    initialOffsetX = { fullWidth -> fullWidth }
-                )
-            },
-            exitTransition = {
-                slideOutHorizontally(
-                    animationSpec = ExpressiveMotion.spatial(),
-                    targetOffsetX = { fullWidth -> -(fullWidth / 4) }
-                ) + fadeOut(
-                    animationSpec = ExpressiveMotion.effects(),
-                    targetAlpha = 0.88f
-                )
-            },
-            popEnterTransition = {
-                scaleIn(tween(320, easing = BackEasing), initialScale = 0.96f) +
-                    slideInHorizontally(tween(320, easing = BackEasing)) { -it / 6 } +
-                    fadeIn(tween(320, easing = BackEasing), initialAlpha = 0.88f)
-            },
-            popExitTransition = {
-                scaleOut(tween(320, easing = BackEasing), targetScale = 0.91f) +
-                    slideOutHorizontally(tween(320, easing = BackEasing)) { it / 3 } +
-                    fadeOut(tween(320, easing = BackEasing))
-            },
-            modifier = Modifier.fillMaxSize()
-        ) {
-            composable(Route.MAIN) {
-                val tabBack = predictiveBackOverlay(
-                    enabled = currentRoute == Route.MAIN && appState.selectedTab != MainTab.WORKSPACE
-                ) { appState.selectedTab = MainTab.WORKSPACE }
-                Box(modifier = Modifier.fillMaxSize().then(tabBack)) {
-                    stateHolder.SaveableStateProvider(key = appState.selectedTab.name) {
-                        when (appState.selectedTab) {
-                            MainTab.WORKSPACE -> WorkspaceScreen(
-                                appState = appState,
-                                bottomNavClearance = bottomNavContentHeightDp,
-                                onOpenRunningConversations = { navController.navigate(Route.RUNNING) },
-                                onNavigateToConversation = { conv -> navController.navigate(Route.chat(conv.id)) }
-                            )
+        NavigationLayout(motion) {
+            NavHost(
+                navController = navController,
+                startDestination = Route.MAIN,
+                enterTransition = {
+                    if (motion.target?.first == targetState.id) EnterTransition.None
+                    else scaleIn(tween(340, easing = BackEasing), initialScale = 0.92f) +
+                        fadeIn(tween(220, easing = BackEasing))
+                },
+                exitTransition = {
+                    scaleOut(tween(340, easing = BackEasing), targetScale = 0.96f) +
+                        fadeOut(tween(240), targetAlpha = 0.86f)
+                },
+                popEnterTransition = {
+                    fadeIn(tween(180), initialAlpha = 0.94f)
+                },
+                popExitTransition = {
+                    fadeOut(tween(180))
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                composable(Route.MAIN) { entry ->
+                    NavigationPage(entry, navController, backStackEntry == entry, main = true) {
+                        val tabBack = predictiveBackOverlay(
+                            enabled = currentRoute == Route.MAIN && appState.selectedTab != MainTab.WORKSPACE
+                        ) { appState.selectedTab = MainTab.WORKSPACE }
+                        Box(modifier = Modifier.fillMaxSize().then(tabBack)) {
+                            stateHolder.SaveableStateProvider(key = appState.selectedTab.name) {
+                                when (appState.selectedTab) {
+                                    MainTab.WORKSPACE -> WorkspaceScreen(
+                                        appState = appState,
+                                        bottomNavClearance = bottomNavContentHeightDp,
+                                        onOpenRunningConversations = { navController.navigate(Route.RUNNING) },
+                                        onNavigateToConversation = { conv -> openCard(conv) }
+                                    )
 
-                            MainTab.CONVERSATIONS -> ConversationsScreen(
-                                appState = appState,
-                                bottomClearance = if (showBottomBar) bottomNavContentHeightDp else 0.dp,
-                                onOpenConversation = { conv -> navController.navigate(Route.chat(conv.id)) },
-                                onOpenProjectDetail = { projectId ->
-                                    navController.navigate(Route.projectDetail(projectId))
-                                },
-                                onNewConversation = { projectId ->
-                                    navController.navigate(Route.newChat(projectId))
+                                    MainTab.CONVERSATIONS -> ConversationsScreen(
+                                        appState = appState,
+                                        bottomClearance = if (showBottomBar) bottomNavContentHeightDp else 0.dp,
+                                        onOpenConversation = { conv -> openCard(conv) },
+                                        onOpenProjectDetail = { projectId ->
+                                            navController.navigate(Route.projectDetail(projectId))
+                                        },
+                                        onNewConversation = { projectId ->
+                                            navController.navigate(Route.newChat(projectId))
+                                        }
+                                    )
+
+                                    MainTab.SETTINGS -> SettingsScreen(appState, bottomNavContentHeightDp)
                                 }
-                            )
-
-                            MainTab.SETTINGS -> SettingsScreen(appState, bottomNavContentHeightDp)
+                            }
                         }
                     }
                 }
-            }
 
-            composable(
-                route = Route.NEW_CHAT,
-                arguments = listOf(
-                    navArgument("projectId") {
-                        type = NavType.StringType
-                        nullable = true
-                        defaultValue = null
-                    }
-                )
-            ) { entry ->
-                val rawPid = entry.arguments?.getString("projectId")
-                val decodedPid = rawPid?.let { Uri.decode(it) }
-                NewChatScreen(
-                    appState = appState,
-                    initialProjectId = decodedPid,
-                    onBack = { navController.popBackStack() },
-                    onCreated = { created ->
-                        navController.navigate(Route.chat(created.id)) {
-                            popUpTo(Route.NEW_CHAT) { inclusive = true }
+                composable(
+                    route = Route.NEW_CHAT,
+                    arguments = listOf(
+                        navArgument("projectId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
                         }
+                    )
+                ) { entry ->
+                    NavigationPage(entry, navController, backStackEntry == entry) {
+                        val rawPid = entry.arguments?.getString("projectId")
+                        val decodedPid = rawPid?.let { Uri.decode(it) }
+                        NewChatScreen(
+                            appState = appState,
+                            initialProjectId = decodedPid,
+                            onBack = { navController.popBackStack() },
+                            onCreated = { created ->
+                                navController.navigate(Route.chat(created.id)) {
+                                    popUpTo(Route.NEW_CHAT) { inclusive = true }
+                                }
+                            }
+                        )
                     }
-                )
-            }
+                }
 
-            composable(Route.RUNNING) {
-                RunningConversationsScreen(
-                    appState = appState,
-                    onBack = { navController.popBackStack() },
-                    onOpenConversation = { conv -> navController.navigate(Route.chat(conv.id)) }
-                )
-            }
-
-            composable(
-                route = Route.PROJECT_DETAIL,
-                arguments = listOf(navArgument("projectId") { type = NavType.StringType })
-            ) { entry ->
-                val projectId = Uri.decode(entry.arguments?.getString("projectId").orEmpty())
-                ProjectDetailScreen(
-                    appState = appState,
-                    projectId = projectId,
-                    onBack = { navController.popBackStack() },
-                    onOpenConversation = { conv -> navController.navigate(Route.chat(conv.id)) },
-                    onNewConversation = { pid -> navController.navigate(Route.newChat(pid)) }
-                )
-            }
-
-            composable(
-                route = Route.CHAT,
-                arguments = listOf(navArgument("conversationId") { type = NavType.StringType })
-            ) { entry ->
-                val rawId = entry.arguments?.getString("conversationId").orEmpty()
-                val convId = Uri.decode(rawId)
-                NativeChatScreen(
-                    appState = appState,
-                    conversationId = convId,
-                    onBack = { navController.popBackStack() },
-                    onOpenProject = { projectId ->
-                        navController.navigate(Route.projectDetail(projectId))
-                    },
-                    onNewConversation = { pid ->
-                        navController.navigate(Route.newChat(pid))
+                composable(Route.RUNNING) { entry ->
+                    NavigationPage(entry, navController, backStackEntry == entry) {
+                        RunningConversationsScreen(
+                            appState = appState,
+                            onBack = { navController.popBackStack() },
+                            onOpenConversation = { conv -> openCard(conv) }
+                        )
                     }
-                )
+                }
+
+                composable(
+                    route = Route.PROJECT_DETAIL,
+                    arguments = listOf(navArgument("projectId") { type = NavType.StringType })
+                ) { entry ->
+                    NavigationPage(entry, navController, backStackEntry == entry) {
+                        val projectId = Uri.decode(entry.arguments?.getString("projectId").orEmpty())
+                        ProjectDetailScreen(
+                            appState = appState,
+                            projectId = projectId,
+                            onBack = { navController.popBackStack() },
+                            onOpenConversation = { conv -> openCard(conv) },
+                            onNewConversation = { pid -> navController.navigate(Route.newChat(pid)) }
+                        )
+                    }
+                }
+
+                composable(
+                    route = Route.CHAT,
+                    arguments = listOf(navArgument("conversationId") { type = NavType.StringType })
+                ) { entry ->
+                    NavigationPage(entry, navController, backStackEntry == entry) {
+                        val rawId = entry.arguments?.getString("conversationId").orEmpty()
+                        val convId = Uri.decode(rawId)
+                        NativeChatScreen(
+                            appState = appState,
+                            conversationId = convId,
+                            onBack = { navController.popBackStack() },
+                            onOpenProject = { projectId ->
+                                navController.navigate(Route.projectDetail(projectId))
+                            },
+                            onNewConversation = { pid ->
+                                navController.navigate(Route.newChat(pid))
+                            }
+                        )
+                    }
+                }
             }
         }
 

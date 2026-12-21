@@ -1546,6 +1546,12 @@ class StudioEngine:
         with self._lock:
             self._revision += 1
 
+    def invalidate_activity(self, conv_id: str) -> None:
+        with self._lock:
+            self._step_probe_cache.pop(conv_id, None)
+            self._activity_by_id.pop(conv_id, None)
+            self._revision += 1
+
     def get_activity_snapshot(self, conv_id: str) -> dict[str, Any] | None:
         if not conv_id:
             return None
@@ -3898,6 +3904,99 @@ def _extract_step_user_text(step: dict[str, Any]) -> str | None:
     return extract_user_text(str(raw or ""))
 
 
+def _question_snapshot(step: dict[str, Any], index: int) -> dict[str, Any]:
+    source = (step.get("metadata") or {}).get("sourceTrajectoryStepInfo") or {}
+    status = map_step_status_to_tool_status(step.get("status", ""))
+    state = ("waiting" if status in ("running", "awaitingApproval") else
+             "answered" if status == "completed" else "cancelled")
+    entries = (step.get("askQuestion") or {}).get("questions") or []
+    questions = [
+        {"question": entry.get("question", ""), "options": entry.get("options", []),
+         "isMultiSelect": bool(entry.get("isMultiSelect"))}
+        for entry in entries
+    ]
+    result = {"stepIndex": index, "status": state, "questions": questions}
+    if source.get("trajectoryId"):
+        result["trajectoryId"] = source["trajectoryId"]
+    if state == "answered":
+        result["answers"] = [
+            {"selectedOptionIds": entry.get("selectedOptionIds", []),
+             "writeInResponse": entry.get("writeInResponse", ""), "skipped": bool(entry.get("skipped"))}
+            for entry in entries
+        ]
+    return result
+
+
+def _question_interaction(snapshot: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+    if type(data.get("cancelled", False)) is not bool:
+        raise ValueError("取消标记必须为布尔值")
+    if data.get("cancelled"):
+        return {"cancelled": True}
+    answers = data.get("answers")
+    questions = snapshot["questions"]
+    if not questions or not isinstance(answers, list) or len(answers) != len(questions):
+        raise ValueError("请按题目顺序回答或标记跳过")
+    responses = []
+    for question, answer in zip(questions, answers):
+        if not isinstance(answer, dict):
+            raise ValueError("回答格式错误")
+        ids = answer.get("selectedOptionIds", [])
+        text = answer.get("writeInResponse", "")
+        skipped = answer.get("skipped", False)
+        allowed = {option["id"] for option in question["options"]}
+        if (not isinstance(ids, list) or any(not isinstance(i, str) or i not in allowed for i in ids)
+                or len(set(ids)) != len(ids) or not isinstance(text, str) or type(skipped) is not bool):
+            raise ValueError("选项或自填内容无效")
+        text = text.strip()
+        count = len(ids) + bool(text)
+        if skipped == bool(count) or (not question["isMultiSelect"] and count > 1):
+            raise ValueError("请检查单选题和跳过的题目")
+        # AskQuestionInteraction.responses uses the same entry type as the original questions.
+        responses.append({**question, "selectedOptionIds": ids, "writeInResponse": text, "skipped": skipped})
+    return {"responses": responses}
+
+
+def _submit_question(conv_id: str, data: dict[str, Any]) -> tuple[dict[str, Any], HTTPStatus]:
+    index = data.get("stepIndex")
+    if type(index) is not int or not 0 <= index <= 0xffffffff:
+        return {"error": "无效的提问步骤"}, HTTPStatus.BAD_REQUEST
+    if not LS_CLIENT.is_online:
+        return {"error": "Antigravity 未连接"}, HTTPStatus.SERVICE_UNAVAILABLE
+    # Always resolve identity and choices from the live step, never from client-supplied labels.
+    tail = LS_CLIENT.call_json(LS_SVC, "GetCascadeTrajectorySteps", {
+        "cascadeId": conv_id, "stepOffset": index,
+        "trajectoryVerbosity": "CLIENT_TRAJECTORY_VERBOSITY_PROD_UI",
+    }, timeout=6.0)
+    if tail is None:
+        return {"error": "无法读取提问状态"}, HTTPStatus.BAD_GATEWAY
+    step = (tail.get("steps") or [{}])[0]
+    if step.get("type") != "CORTEX_STEP_TYPE_ASK_QUESTION" or step.get("status") not in ACTIVE_STEP_STATUSES:
+        return {"error": "提问已结束或不存在，请刷新会话"}, HTTPStatus.CONFLICT
+    snapshot = _question_snapshot(step, index)
+    source = (step.get("metadata") or {}).get("sourceTrajectoryStepInfo") or {}
+    trajectory = snapshot.get("trajectoryId")
+    if not trajectory:
+        summaries = LS_CLIENT.call_json(LS_SVC, "GetAllCascadeTrajectories",
+                                        {"excludeSubtrajectories": False}, timeout=5.0)
+        trajectory = ((summaries or {}).get("trajectorySummaries", {}).get(conv_id) or {}).get("trajectoryId")
+    if (not trajectory or (data.get("trajectoryId") and data["trajectoryId"] != trajectory)
+            or source.get("cascadeId", conv_id) != conv_id or source.get("stepIndex", index) != index):
+        return {"error": "提问轨迹已变化，请刷新会话"}, HTTPStatus.CONFLICT
+    try:
+        question = _question_interaction(snapshot, data)
+    except ValueError as exc:
+        return {"error": str(exc)}, HTTPStatus.BAD_REQUEST
+    response = LS_CLIENT.call_json(LS_SVC, "HandleCascadeUserInteraction", {
+        "cascadeId": conv_id,
+        "interaction": {"trajectoryId": trajectory, "stepIndex": index, "askQuestion": question},
+    }, timeout=10.0, retry_on_error=False)
+    HISTORY_CACHE.invalidate(conv_id)
+    STUDIO.invalidate_activity(conv_id)
+    if response is None:
+        return {"error": "桌面端未确认回答，请刷新后重试"}, HTTPStatus.BAD_GATEWAY
+    return {"ok": True, "stepIndex": index}, HTTPStatus.OK
+
+
 def _extract_tool_info_from_step(
     step: dict[str, Any],
     sidx: int,
@@ -4056,7 +4155,8 @@ def _extract_tool_info_from_step(
         aq = step.get("askQuestion") or {}
         tname = "ask_question"
         category = "other"
-        verb = "等待确认" if tool_status == "running" else "已确认问题"
+        snapshot = _question_snapshot(step, sidx)
+        verb = {"waiting": "等待你回答", "answered": "已回答问题", "cancelled": "已取消提问"}[snapshot["status"]]
         summary = "交互提问"
         args_str = json.dumps(aq, ensure_ascii=False)[:800] if aq else ""
     else:
@@ -4095,6 +4195,8 @@ def _extract_tool_info_from_step(
         item["cwd"] = cwd
     if result_count is not None:
         item["resultCount"] = result_count
+    if stype == "CORTEX_STEP_TYPE_ASK_QUESTION":
+        item["askQuestion"] = snapshot
     if subagent_cid:
         item["subagentConversationId"] = subagent_cid
     return item
@@ -6902,6 +7004,8 @@ class StreamRunManager:
         sent_response_text: dict[int, str] = {}
         turn_response_order: list[int] = []
         thinking_closed: set[int] = set()
+        last_question_index = -1
+        last_question: dict[str, Any] | None = None
         step_tool_state: dict[str, str] = {}
         seen_artifacts: dict[str, tuple[Any, ...]] = {}
         last_plan_sidx = last_focus_sidx = -1
@@ -6934,6 +7038,7 @@ class StreamRunManager:
             return ex
 
         def process_tail_steps(tail_steps: list[dict[str, Any]], base_offset: int) -> tuple[bool, bool]:
+            nonlocal last_question_index, last_question
             nonlocal has_emitted_text, last_text_sidx, last_user_sidx, last_plan_sig, last_focus_text
             saw_any = bool(tail_steps)
             any_active = False
@@ -7146,6 +7251,21 @@ class StreamRunManager:
                 tid = tool_info["id"]
                 tstatus = tool_info["status"]
                 extras = _tool_event_extras(tool_info)
+                question = tool_info.get("askQuestion")
+                if question is not None:
+                    # A question is a single snapshot, including at first sight when already waiting.
+                    if sidx <= last_user_sidx or sidx < last_question_index or not question["questions"]:
+                        continue
+                    first = sidx > last_question_index
+                    if not first and (last_question == question or last_question["status"] != "waiting"):
+                        continue
+                    last_question_index, last_question = sidx, question
+                    session.emit({
+                        **extras, "type": "tool_call_start" if first else "tool_call_result",
+                        "toolId": tid, "toolName": tool_info["name"], "toolSummary": tool_info["summary"],
+                        "toolStatus": tstatus, "askQuestion": question,
+                    })
+                    continue
                 if tid not in step_tool_state:
                     start_ev: dict[str, Any] = {
                         "type": "tool_call_start",
@@ -8702,6 +8822,18 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 "sizeBytes": len(file_bytes),
                 "isImage": mime.lower().startswith("image/"),
             })
+            return
+
+        matched_question, question_id = _extract_conv_route_id(path, "question")
+        if matched_question:
+            data, _, too_large = self._read_json()
+            if too_large:
+                self._send_payload_too_large()
+            elif not question_id:
+                self._send_json({"error": "invalid_conversation_id"}, HTTPStatus.BAD_REQUEST)
+            else:
+                payload, status = _submit_question(question_id, data)
+                self._send_json(payload, status)
             return
 
         matched_queue, conv_id_queue = _extract_conv_route_id(path, "queue")

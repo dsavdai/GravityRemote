@@ -6,7 +6,10 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -76,12 +79,17 @@ internal fun Modifier.conversationBounds(anchor: CardAnchor? = LocalChatAnchor.c
     val shared = LocalSharedTransitionScope.current ?: return this
     val visibility = LocalNavAnimatedVisibilityScope.current ?: return this
     if (anchor == null) return this
+    val radius = if (anchor === LocalChatAnchor.current) {
+        val animated by visibility.transition.animateDp(
+            transitionSpec = { tween(340) }, label = "Chat container corners"
+        ) { if (it == EnterExitState.PreEnter) 20.dp else 0.dp }
+        animated
+    } else 20.dp
     return with(shared) {
         sharedBounds(
             sharedContentState = rememberSharedContentState(anchor),
             animatedVisibilityScope = visibility,
-            resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(),
-            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(20.dp))
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(radius))
         )
     }
 }
@@ -106,6 +114,9 @@ internal fun AnimatedVisibilityScope.NavigationPage(
     val anchor = remember(entry) { motion.target?.takeIf { it.first == entry.id }?.second }
     val layer = rememberGraphicsLayer()
     val leaving = transition.targetState == EnterExitState.PostExit
+    val dim by transition.animateFloat(
+        transitionSpec = { tween(240) }, label = "Covered page scrim"
+    ) { if (it == EnterExitState.PostExit && controller.previousBackStackEntry == entry) 0.14f else 0f }
     LaunchedEffect(leaving) {
         if (leaving && controller.previousBackStackEntry == entry && layer.size.width > 0) {
             motion.previews.remove(entry.id)
@@ -164,8 +175,10 @@ internal fun AnimatedVisibilityScope.NavigationPage(
                         layer.record { this@drawWithContent.drawContent() }
                         drawLayer(layer)
                     }
+                    if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
                 }
-                .background(LocalSurfaceTokens.current.canvasBackground)
+                // Leave the area outside an expanding shared Scaffold transparent.
+                .background(if (anchor == null) LocalSurfaceTokens.current.canvasBackground else Color.Transparent)
         ) {
             CompositionLocalProvider(
                 LocalNavAnimatedVisibilityScope provides this@NavigationPage,

@@ -153,8 +153,7 @@ fun RootAppScreen(
                         fadeIn(tween(220, easing = BackEasing))
                 },
                 exitTransition = {
-                    scaleOut(tween(340, easing = BackEasing), targetScale = 0.96f) +
-                        fadeOut(tween(240), targetAlpha = 0.86f)
+                    scaleOut(tween(340, easing = BackEasing), targetScale = 0.96f)
                 },
                 popEnterTransition = {
                     fadeIn(tween(180), initialAlpha = 0.94f)

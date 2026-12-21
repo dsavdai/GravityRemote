@@ -39,7 +39,7 @@ class ExpressiveControlsTest {
     fun navigationExposesLargeTargetsAndUpdatesSelection() {
         val tab = mutableStateOf(MainTab.WORKSPACE)
         compose.setContent {
-            AntigravityTheme(AppAppearanceMode.LIGHT, SurfaceMaterialPreference.FROSTED_TRANSLUCENT, false) {
+            AntigravityTheme(AppAppearanceMode.LIGHT, SurfaceMaterialPreference.STANDARD_M3, false) {
                 FloatingMaterialNavBar(tab.value, { tab.value = it })
             }
         }
@@ -57,7 +57,7 @@ class ExpressiveControlsTest {
         val levels = ThinkingEffortLevel.entries.take(3)
         val effort = mutableStateOf(levels.first())
         compose.setContent {
-            AntigravityTheme(AppAppearanceMode.DARK, SurfaceMaterialPreference.FROSTED_TRANSLUCENT) {
+            AntigravityTheme(AppAppearanceMode.DARK, SurfaceMaterialPreference.STANDARD_M3) {
                 EffortMaterialSlider(effort.value, levels, { effort.value = it })
             }
         }
@@ -73,7 +73,7 @@ class ExpressiveControlsTest {
         val ask = AskQuestion(1, status = "waiting", questions = listOf(entry))
         val current = mutableStateOf(ToolCallItem(askQuestion = ask))
         compose.setContent {
-            AntigravityTheme(AppAppearanceMode.LIGHT, SurfaceMaterialPreference.FROSTED_TRANSLUCENT, false) {
+            AntigravityTheme(AppAppearanceMode.LIGHT, SurfaceMaterialPreference.STANDARD_M3, false) {
                 QuestionCard(current.value) { tool, answers, cancel ->
                     val submission = ask.submission(answers, cancel)
                     current.value = tool.copy(askQuestion = ask.copy(status = "answered", answers = submission.answers))

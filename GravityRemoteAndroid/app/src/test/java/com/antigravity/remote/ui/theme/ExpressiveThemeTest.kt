@@ -20,6 +20,15 @@ class ExpressiveThemeTest {
     }
 
     @Test
+    fun legacyAndNewPreferencesUseStandardMaterial() {
+        val standard = SurfaceMaterialPreference.STANDARD_M3
+        assertEquals(standard.rawValue, AppPreferences().surfaceMaterialRaw)
+        assertEquals(standard, SurfaceMaterialPreference.fromRaw("clear"))
+        val legacy = Json.decodeFromString<AppPreferences>("""{"surfaceMaterialRaw":"clear"}""")
+        assertEquals(standard, legacy.surfaceMaterial)
+    }
+
+    @Test
     fun fallbackSurfacesHaveOrderedTonesAndReadableText() {
         listOf(LightColors, DarkColors).forEach { colors ->
             with(colors) {
@@ -47,14 +56,17 @@ class ExpressiveThemeTest {
     @Test
     fun customControlsUseTheSuppliedPalette() {
         val scheme = DarkColors.copy(primary = DarkColors.tertiary)
-        SurfaceMaterialPreference.entries.forEach {
-            val controls = buildSurfaceTokens(true, it, scheme)
-            assertEquals(scheme.primary, controls.primaryActionBg)
-            assertEquals(scheme.onPrimary, controls.primaryActionContent)
-            assertEquals(scheme.secondaryContainer, controls.navHighlightPillBg)
-            assertEquals(scheme.onSecondaryContainer, controls.navActiveContent)
-            assertEquals(scheme.primaryContainer, controls.userBubbleBg)
-        }
+        val controls = buildSurfaceTokens(isDark = true, colors = scheme)
+        assertEquals(SurfaceMaterialPreference.STANDARD_M3, controls.material)
+        assertEquals(scheme.primary, controls.primaryActionBg)
+        assertEquals(scheme.onPrimary, controls.primaryActionContent)
+        assertEquals(scheme.secondaryContainer, controls.navHighlightPillBg)
+        assertEquals(scheme.onSecondaryContainer, controls.navActiveContent)
+        assertEquals(scheme.primaryContainer, controls.userBubbleBg)
+        assertEquals(scheme.surfaceContainerLow, controls.cardSurface)
+        assertEquals(scheme.surfaceContainerHigh, controls.pillSurface)
+        assertEquals(scheme.surfaceContainerHigh, controls.navContainerBg)
+        assertEquals(scheme.surfaceContainerHigh, controls.composerSurface)
     }
 
     private fun assertReadable(background: Color, foreground: Color) {

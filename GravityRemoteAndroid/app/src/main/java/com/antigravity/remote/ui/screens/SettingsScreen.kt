@@ -81,7 +81,6 @@ import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.AppAppearanceMode
 import com.antigravity.remote.model.ConnectionHealth
 import com.antigravity.remote.model.HostProfile
-import com.antigravity.remote.model.SurfaceMaterialPreference
 import com.antigravity.remote.model.ToolPermissionPreset
 import com.antigravity.remote.state.AppState
 import com.antigravity.remote.ui.components.AgyGlyph
@@ -116,7 +115,6 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
     var showModelSheet by remember { mutableStateOf(false) }
     var showPermissionMenu by remember { mutableStateOf(false) }
     var showAppearanceMenu by remember { mutableStateOf(false) }
-    var showMaterialMenu by remember { mutableStateOf(false) }
 
     var showAddDevicePairing by remember { mutableStateOf(false) }
     var editingHost by remember { mutableStateOf<HostProfile?>(null) }
@@ -428,25 +426,6 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                 if (Build.VERSION.SDK_INT >= 31) {
                     SettingsToggleRow("动态取色 · Dynamic Color", prefs.dynamicColor) { enabled ->
                         appState.updatePreferences { it.copy(dynamicColor = enabled) }
-                    }
-                }
-                Box {
-                    SettingsPickerRow(
-                        title = "界面胶囊材质",
-                        value = prefs.surfaceMaterial.title,
-                        onClick = { showMaterialMenu = true }
-                    )
-                    ExpressiveMenu(expanded = showMaterialMenu, onDismissRequest = { showMaterialMenu = false }) {
-                        SurfaceMaterialPreference.entries.forEach { mat ->
-                            ExpressiveMenuItem(
-                                text = { Text(mat.title) },
-                                selected = mat == prefs.surfaceMaterial,
-                                onClick = {
-                                    appState.updatePreferences { it.copy(surfaceMaterialRaw = mat.rawValue) }
-                                    showMaterialMenu = false
-                                }
-                            )
-                        }
                     }
                 }
 

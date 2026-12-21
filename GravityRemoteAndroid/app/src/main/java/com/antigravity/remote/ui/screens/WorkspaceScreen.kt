@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -1163,9 +1165,13 @@ private fun ActivityHeatmapCard(
     }
 }
 
+private val modelWords = Regex(
+    """\b(gemini|neon|carbon|hydrogen|argon|orchestrator|claude|sonnet|opus)\b""",
+    RegexOption.IGNORE_CASE
+)
+
 @Composable
-private fun StudioKpiGrid(overview: StudioOverview) {
-    val tokens = LocalSurfaceTokens.current
+internal fun StudioKpiGrid(overview: StudioOverview) {
     val sessionSub = buildList {
         if (overview.subagentSessions > 0) add("+${overview.subagentSessions} 子代理")
         if (overview.archivedSessions > 0) add("当前 ${overview.activeSessions} · 归档 ${overview.archivedSessions}")
@@ -1176,12 +1182,12 @@ private fun StudioKpiGrid(overview: StudioOverview) {
         "主代理 ${100 - subPct}% · 蜂群 $subPct%"
     } else "仅本地统计"
 
-    val favModel = overview.favoriteModel ?: "—"
-    val favColor = StudioColorPalette.color(favModel)
-    val shape = RoundedCornerShape(16.dp)
+    val rawModel = overview.favoriteModel?.trim().orEmpty().ifBlank { "—" }
+    val favModel = modelWords.replace(rawModel) { it.value.lowercase().replaceFirstChar(Char::uppercase) }
+    val rowModifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KpiCard(
                 title = "会话数",
                 icon = Icons.Rounded.ChatBubbleOutline,
@@ -1200,7 +1206,7 @@ private fun StudioKpiGrid(overview: StudioOverview) {
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KpiCard(
                 title = "Token 总量",
                 icon = Icons.Rounded.Functions,
@@ -1226,7 +1232,7 @@ private fun StudioKpiGrid(overview: StudioOverview) {
             "复用 ${TokenNumberFormatter.chinese(overview.cacheReadTokens)}"
         } else "暂无缓存统计"
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KpiCard(
                 title = "缓存命中率",
                 icon = Icons.Rounded.Bolt,
@@ -1238,8 +1244,9 @@ private fun StudioKpiGrid(overview: StudioOverview) {
             KpiCard(
                 title = "最常用模型",
                 icon = Icons.Rounded.Memory,
-                iconColor = favColor,
+                iconColor = StudioColorPalette.color(rawModel),
                 value = favModel,
+                isTextValue = true,
                 subtitle = overview.peakHour?.let { "高峰 $it" } ?: "按用量排序",
                 modifier = Modifier.weight(1f)
             )
@@ -1254,13 +1261,19 @@ private fun KpiCard(
     iconColor: Color,
     value: String,
     subtitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isTextValue: Boolean = false
 ) {
     val tokens = LocalSurfaceTokens.current
-    val shape = MaterialTheme.shapes.large
+    val valueStyle = when {
+        !isTextValue -> MaterialTheme.typography.headlineSmall
+        value.length <= 10 -> MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp)
+        else -> MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 21.sp)
+    }
     Column(
         modifier = modifier
-            .clip(shape)
+            .fillMaxHeight()
+            .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1274,10 +1287,11 @@ private fun KpiCard(
         }
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.weight(1f).wrapContentHeight(),
+            style = valueStyle,
             fontWeight = FontWeight.Bold,
             color = tokens.primaryText,
-            maxLines = 1,
+            maxLines = if (isTextValue) 2 else 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(

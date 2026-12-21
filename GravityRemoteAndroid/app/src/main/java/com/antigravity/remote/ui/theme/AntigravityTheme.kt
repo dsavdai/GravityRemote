@@ -216,7 +216,7 @@ data class AntigravitySurfaceTokens(
 }
 
 val LocalSurfaceTokens = staticCompositionLocalOf {
-    buildSurfaceTokens(isDark = true, material = SurfaceMaterialPreference.FROSTED_TRANSLUCENT)
+    buildSurfaceTokens(isDark = true)
 }
 
 internal val LightColors = lightColorScheme(
@@ -308,19 +308,19 @@ fun groupedShape(first: Boolean, last: Boolean): RoundedCornerShape {
 
 fun buildSurfaceTokens(
     isDark: Boolean,
-    material: SurfaceMaterialPreference,
+    material: SurfaceMaterialPreference = SurfaceMaterialPreference.STANDARD_M3,
     colors: ColorScheme = if (isDark) DarkColors else LightColors
 ): AntigravitySurfaceTokens = with(colors) {
-    val opacity = if (material == SurfaceMaterialPreference.FROSTED_TRANSLUCENT) 0.94f else 1f
+    val opaqueHigh = surfaceContainerHigh.copy(alpha = 1f)
     AntigravitySurfaceTokens(
         isDark = isDark, material = material, canvasBackground = surface,
-        cardSurface = surfaceContainerLow.copy(alpha = opacity), cardBorder = outlineVariant,
+        cardSurface = surfaceContainerLow.copy(alpha = 1f), cardBorder = outlineVariant,
         subtleFill = surfaceContainer, elevatedSurface = surfaceContainerHigh,
-        pillSurface = surfaceContainerHigh.copy(alpha = opacity), pillBorder = outlineVariant,
-        navContainerBg = surfaceContainerHigh.copy(alpha = opacity), navContainerBorder = outlineVariant,
+        pillSurface = opaqueHigh, pillBorder = outlineVariant,
+        navContainerBg = opaqueHigh, navContainerBorder = outlineVariant,
         navHighlightPillBg = secondaryContainer, navHighlightPillBorder = Color.Transparent,
         navActiveContent = onSecondaryContainer, navInactiveContent = onSurfaceVariant,
-        composerSurface = surfaceContainerHigh.copy(alpha = opacity), composerBorder = outlineVariant,
+        composerSurface = opaqueHigh, composerBorder = outlineVariant,
         userBubbleBg = primaryContainer, userBubbleBorder = Color.Transparent,
         accentText = primary, accentColor = primary, accentSubtleBg = primaryContainer,
         accentSolidFill = primary, accentSolidContent = onPrimary,
@@ -332,7 +332,7 @@ fun buildSurfaceTokens(
 @Composable
 fun AntigravityTheme(
     appearanceMode: AppAppearanceMode,
-    surfaceMaterial: SurfaceMaterialPreference,
+    surfaceMaterial: SurfaceMaterialPreference = SurfaceMaterialPreference.STANDARD_M3,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {

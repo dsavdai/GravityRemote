@@ -153,7 +153,7 @@ class AuditRegressionTest {
 
     @Test
     fun preferencesFromRawIgnoresCase() {
-        assertEquals(SurfaceMaterialPreference.FROSTED_TRANSLUCENT, SurfaceMaterialPreference.fromRaw("CLEAR"))
+        assertEquals(SurfaceMaterialPreference.STANDARD_M3, SurfaceMaterialPreference.fromRaw("CLEAR"))
         assertEquals(AppAppearanceMode.DARK, AppAppearanceMode.fromRaw("Dark "))
         assertEquals(ToolPermissionPreset.STRICT, ToolPermissionPreset.fromRaw("STRICT"))
         assertEquals(AntigravityModel.CLAUDE_OPUS_55, AntigravityModel.fromRaw("CLAUDE-OPUS-5-5"))

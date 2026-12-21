@@ -7,6 +7,7 @@ import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -32,8 +34,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
@@ -45,6 +50,7 @@ import com.antigravity.remote.model.ConversationTelemetry
 import com.antigravity.remote.model.OrchestratorPlannerModel
 import com.antigravity.remote.model.PendingComposerAttachment
 import com.antigravity.remote.model.RemoteConversation
+import com.antigravity.remote.model.StudioOverview
 import com.antigravity.remote.model.SurfaceMaterialPreference
 import com.antigravity.remote.model.ThinkingEffortLevel
 import com.antigravity.remote.state.AppState
@@ -65,6 +71,58 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], qualifiers = "w360dp-h780dp")
 class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun readingSettingsOmitTheMaterialPicker() {
+        compose.setContent {
+            val context = LocalContext.current
+            val state = remember { AppState(context.applicationContext) }
+            AntigravityTheme(AppAppearanceMode.LIGHT, dynamicColor = false) {
+                SettingsScreen(state)
+            }
+        }
+        compose.onNodeWithText("界面与阅读").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("界面胶囊材质").assertDoesNotExist()
+        compose.onNodeWithText("柔雾半透").assertDoesNotExist()
+    }
+
+    @Test
+    fun favoriteModelFitsTwoLinesAt360dp() {
+        val model = mutableStateOf<String?>(null)
+        compose.setContent {
+            AntigravityTheme(AppAppearanceMode.LIGHT, dynamicColor = false) {
+                Box(Modifier.width(360.dp).padding(horizontal = 16.dp)) {
+                    StudioKpiGrid(StudioOverview(favoriteModel = model.value))
+                }
+            }
+        }
+        // With no cache data and no model, both values are placeholders.
+        compose.onAllNodesWithText("—").assertCountEquals(2)
+        compose.runOnIdle { model.value = "  " }
+        compose.onAllNodesWithText("—").assertCountEquals(2)
+
+        for ((raw, expected) in listOf(
+            "Gemini neon" to "Gemini Neon",
+            "gemini carbon" to "Gemini Carbon",
+            "gemini-neon" to "Gemini-Neon",
+            "Claude Sonnet 4.6" to "Claude Sonnet 4.6",
+            "Claude Opus 4.6" to "Claude Opus 4.6",
+            "Orchestrator" to "Orchestrator",
+            "Orchestrator (Neon)" to "Orchestrator (Neon)"
+        )) {
+            compose.runOnIdle { model.value = raw }
+            val results = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(expected).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val layout = results.single()
+            assertTrue(expected, layout.lineCount in 1..2 && !layout.hasVisualOverflow)
+            assertTrue(expected, (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+            assertEquals(expected.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
+            val cache = compose.onNodeWithText("暂无缓存统计").fetchSemanticsNode().boundsInRoot
+            val favorite = compose.onNodeWithText("按用量排序").fetchSemanticsNode().boundsInRoot
+            assertEquals(expected, cache.bottom, favorite.bottom, 1f)
+        }
+    }
 
     @Test
     fun islandDetailsAndSwitchOperateIndependently() {
@@ -296,7 +354,7 @@ class ExpressiveInteractionTest {
         lateinit var window: android.view.Window
         var dismissed = 0
         compose.setContent {
-            AntigravityTheme(mode.value, SurfaceMaterialPreference.FROSTED_TRANSLUCENT, false) {
+            AntigravityTheme(mode.value, SurfaceMaterialPreference.STANDARD_M3, false) {
                 PredictiveBackFullscreenDialog(onDismissRequest = { dismissed++ }) {
                     dispatcher = checkNotNull(LocalView.current.findViewTreeOnBackPressedDispatcherOwner()).onBackPressedDispatcher
                     window = (LocalView.current.parent as DialogWindowProvider).window

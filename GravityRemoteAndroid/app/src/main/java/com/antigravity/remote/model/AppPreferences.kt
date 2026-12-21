@@ -4,14 +4,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class SurfaceMaterialPreference(val rawValue: String, val title: String) {
-    STANDARD_M3("regular", "标准 Material 3"),
-    FROSTED_TRANSLUCENT("clear", "柔雾半透");
+    STANDARD_M3("regular", "标准 Material 3");
 
     companion object {
-        fun fromRaw(raw: String?): SurfaceMaterialPreference {
-            val cleaned = raw?.trim() ?: return STANDARD_M3
-            return entries.firstOrNull { it.rawValue.equals(cleaned, ignoreCase = true) } ?: STANDARD_M3
-        }
+        // Legacy "clear" preferences also use opaque Material 3 surfaces.
+        @Suppress("UNUSED_PARAMETER")
+        fun fromRaw(raw: String?): SurfaceMaterialPreference = STANDARD_M3
     }
 }
 
@@ -330,7 +328,7 @@ data class SlashCommandDefinition(
 data class AppPreferences(
     val dynamicColor: Boolean = true,
     val appearanceModeRaw: String = AppAppearanceMode.SYSTEM.rawValue,
-    val surfaceMaterialRaw: String = SurfaceMaterialPreference.FROSTED_TRANSLUCENT.rawValue,
+    val surfaceMaterialRaw: String = SurfaceMaterialPreference.STANDARD_M3.rawValue,
     val defaultModelRaw: String = AntigravityModel.GEMINI_4_NEON.id,
     val defaultEffortLevel: Int = ThinkingEffortLevel.HIGH.levelValue,
     val defaultOrchestratorPlannerRaw: String = OrchestratorPlannerModel.NEON.id,

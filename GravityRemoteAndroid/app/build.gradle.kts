@@ -92,7 +92,6 @@ val androidTestLauncher = javaToolchains.launcherFor {
 }
 tasks.withType<Test>().configureEach {
     javaLauncher.set(androidTestLauncher)
-    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 

@@ -1286,7 +1286,7 @@ private fun KpiCard(
         }
         Text(
             text = value,
-            modifier = Modifier.padding(vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             style = valueStyle,
             fontWeight = FontWeight.Bold,
             color = tokens.primaryText,

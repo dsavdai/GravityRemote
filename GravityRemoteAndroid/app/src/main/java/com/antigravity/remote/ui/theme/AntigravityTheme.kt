@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.antigravity.remote.R
 import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.AppAppearanceMode
@@ -368,7 +369,7 @@ fun AmbientCanvasBackground(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
 }
 
-/** 统一 GravityRemote 无白底透明四色 A 徽标 */
+/** 统一 Remote 无白底透明四色 A 徽标 */
 @Composable
 fun AntigravityAppIconBadge(size: Dp = 24.dp, modifier: Modifier = Modifier) {
     Box(
@@ -377,7 +378,7 @@ fun AntigravityAppIconBadge(size: Dp = 24.dp, modifier: Modifier = Modifier) {
     ) {
         Image(
             painter = painterResource(R.drawable.antigravity_logo),
-            contentDescription = "GravityRemote",
+            contentDescription = stringResource(R.string.app_name),
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
@@ -399,7 +400,7 @@ fun AntigravityBrandMark(
         AntigravityAppIconBadge(size = iconSize)
         if (showWordmark) {
             Text(
-                text = "GravityRemote",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.3).sp,

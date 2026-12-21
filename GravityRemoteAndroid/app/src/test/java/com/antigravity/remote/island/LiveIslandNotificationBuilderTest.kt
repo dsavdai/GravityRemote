@@ -13,13 +13,20 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class LiveIslandNotificationBuilderTest {
+    @Test @Config(sdk = [36])
+    fun appIdentityAndVersionMatchRelease() {
+        val context = RuntimeEnvironment.getApplication()
+        assertEquals("Remote", context.getString(R.string.app_name))
+        assertTrue(BuildConfig.VERSION_CODE >= 2)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+    }
+
     // The platform exposes custom RemoteViews only through these legacy fields.
     @Suppress("DEPRECATION")
     @Test @Config(sdk = [36])
     fun activeTasksPreferProgressStyleAndRequestPromotion() {
         val context = RuntimeEnvironment.getApplication()
         assertEquals("com.gravityremote.app.md3", BuildConfig.APPLICATION_ID)
-        assertEquals("GravityRemote MD3", context.getString(R.string.app_name))
         val notification = LiveIslandNotificationBuilder(context).build(IslandContent.demo)
         val channel = context.getSystemService(NotificationManager::class.java)!!
             .getNotificationChannel(notification.channelId)

@@ -686,7 +686,7 @@ class AppState(private val context: Context) {
                 }
             }
             val posted = taskAlerts.post(TaskAlert("task_test", "", UUID.randomUUID().toString(),
-                "🔔 本地通知测试 · GravityRemote", "任务通知已开启。本次测试未使用 FCM 远程唤醒。"))
+                "🔔 本地通知测试 · ${context.getString(com.antigravity.remote.R.string.app_name)}", "任务通知已开启。本次测试未使用 FCM 远程唤醒。"))
             showBanner(if (posted) "已发送本地测试通知" else "请在系统设置中开启任务通知")
         }
     }

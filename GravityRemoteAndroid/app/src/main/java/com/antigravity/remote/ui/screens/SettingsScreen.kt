@@ -76,7 +76,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.ui.res.stringResource
 import com.antigravity.remote.BuildConfig
+import com.antigravity.remote.R
 import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.AppAppearanceMode
 import com.antigravity.remote.model.ConnectionHealth
@@ -184,7 +186,7 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                 ) {
                     AntigravityAppIconBadge(size = 44.dp)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("GravityRemote MD3", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = tokens.primaryText)
+                        Text(stringResource(R.string.app_name), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = tokens.primaryText)
                         Text("版本 ${BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = tokens.secondaryText)
                     }
                     Row(
@@ -960,7 +962,7 @@ private suspend fun performGitHubUpdateCheck(appState: AppState): Triple<String,
                     val notes = obj.optString("body").trim().take(300)
                     val dl = obj.optString("html_url").takeIf { it.isNotBlank() }
                     if (newer) {
-                        Triple("发现新版本 v$latest", notes.ifBlank { "前往 GitHub 下载最新版 GravityRemote。" }, dl)
+                        Triple("发现新版本 v$latest", notes.ifBlank { "前往 GitHub 下载最新版。" }, dl)
                     } else {
                         Triple("已是最新版本", "当前已是最新版本 v$current。", null)
                     }

@@ -19,7 +19,24 @@ class LiveIslandNotificationBuilderTest {
         val channel = context.getSystemService(NotificationManager::class.java)!!
             .getNotificationChannel(notification.channelId)
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
-        assertTrue(notification.hasPromotableCharacteristics())
+        // Robolectric 4.16 ships the initial Android 16 framework (build 13921718).
+        // Compare with a stock notification on that same framework: early validators
+        // required colorization, which the published Live Updates contract excludes.
+        val baseline = Notification.Builder(context, notification.channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setOngoing(true)
+            .setContentTitle("任务")
+            .setContentText("处理中")
+            .setShortCriticalText("处理中")
+            .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            .setStyle(Notification.BigTextStyle().bigText("处理中"))
+            .build()
+        assertTrue(!baseline.hasPromotableCharacteristics() || notification.hasPromotableCharacteristics())
+        assertFalse(notification.extras.getBoolean(Notification.EXTRA_COLORIZED))
+        assertTrue(notification.flags and Notification.FLAG_GROUP_SUMMARY == 0)
+        assertNull(notification.contentView)
+        assertNull(notification.bigContentView)
+        assertNull(notification.headsUpContentView)
         assertEquals("处理中", notification.shortCriticalText)
         assertTrue(notification.extras.getBoolean("android.requestPromotedOngoing"))
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)

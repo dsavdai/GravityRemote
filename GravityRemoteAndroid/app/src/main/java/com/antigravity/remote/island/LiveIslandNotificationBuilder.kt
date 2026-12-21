@@ -35,7 +35,13 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
             content != IslandContent.completed
         ) {
             val candidate = runCatching { buildTemplate(content, progress = true) }.getOrNull()
-            if (candidate != null && candidate.hasPromotableCharacteristics()) return candidate
+            if (candidate != null) {
+                if (candidate.hasPromotableCharacteristics()) return candidate
+                val standard = buildTemplate(content, progress = false)
+                // Early 36.0 builds reject both templates without colorization. Preserve
+                // the OPPO presentation there, and never lose eligibility vs. BigText.
+                return if (standard.hasPromotableCharacteristics()) standard else candidate
+            }
         }
         return buildTemplate(content, progress = false)
     }

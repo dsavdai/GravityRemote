@@ -263,7 +263,6 @@ fun ConversationsScreen(
             expandedProjectIds = sortedRealProjects.take(2).map { it.id }.toSet()
             hasSeededExpanded = true
         }
-
     }
 
     LaunchedEffect(Unit) {
@@ -395,7 +394,7 @@ fun ConversationsScreen(
             ConversationProjectScope.All -> Unit
             ConversationProjectScope.Global -> parts.add("全局")
             is ConversationProjectScope.Project -> {
-                appState.projects.firstOrNull { it.id == sc.id }?.name?.let { parts.add(it) }
+                parts.add(appState.projects.firstOrNull { it.id == sc.id }?.name ?: "指定项目")
             }
         }
         if (parts.isEmpty()) "全部" else parts.joinToString(" · ")
@@ -473,7 +472,7 @@ fun ConversationsScreen(
                                 }
                             )
                         }
-                        if (appState.projects.isNotEmpty()) {
+                        if (appState.projects.isNotEmpty() || projectScope != ConversationProjectScope.All) {
                             ExpressiveMenuDivider()
                             ExpressiveMenuItem(
                                 text = { Text("全部工作区") },

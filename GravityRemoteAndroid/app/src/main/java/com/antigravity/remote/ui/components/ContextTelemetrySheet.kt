@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,7 +102,7 @@ fun ContextTelemetrySheet(
                     )
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("完成", fontWeight = FontWeight.SemiBold, color = AntigravityColors.BrandBlue)
+                    Text("完成", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -196,7 +197,7 @@ private fun ContextCard(
                     text = "正在压缩…",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AntigravityColors.BrandBlue,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(end = 8.dp)
                         .clip(CircleShape)
@@ -302,7 +303,7 @@ private fun ContextCard(
                 Icon(
                     imageVector = Icons.Rounded.CloseFullscreen,
                     contentDescription = null,
-                    tint = AntigravityColors.BrandBlue,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -310,7 +311,7 @@ private fun ContextCard(
                     text = "填入 /compact 压缩上下文",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AntigravityColors.BrandBlue
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }

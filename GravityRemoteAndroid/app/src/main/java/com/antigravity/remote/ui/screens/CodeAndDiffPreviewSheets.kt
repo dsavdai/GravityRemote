@@ -213,7 +213,7 @@ fun FilePreviewSheet(
                                 Icon(
                                     imageVector = if (renderMarkdown) Icons.Rounded.Code else Icons.Rounded.Visibility,
                                     contentDescription = if (renderMarkdown) "切换源码" else "Markdown 渲染",
-                                    tint = AntigravityColors.BrandBlue
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -222,7 +222,7 @@ fun FilePreviewSheet(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.WrapText,
                                     contentDescription = "自动换行",
-                                    tint = if (softWrap) AntigravityColors.BrandBlue else tokens.secondaryText
+                                    tint = if (softWrap) MaterialTheme.colorScheme.primary else tokens.secondaryText
                                 )
                             }
                         }
@@ -334,7 +334,7 @@ fun FilePreviewSheet(
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AntigravityColors.BrandBlue,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .background(AntigravityColors.BrandBlue.copy(alpha = 0.14f))
@@ -482,7 +482,7 @@ private fun CodeLinesReader(
                             lineHeight = 19.sp,
                             fontFamily = FontFamily.Monospace,
                             textAlign = TextAlign.End,
-                            color = if (inHighlight) AntigravityColors.BrandBlue else tokens.tertiaryText
+                            color = if (inHighlight) MaterialTheme.colorScheme.primary else tokens.tertiaryText
                         ),
                         modifier = Modifier
                             .width(gutterWidth)
@@ -624,7 +624,7 @@ fun DiffReviewSheet(
                                     )
                                 }
                             ) {
-                                Text("完整文件", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AntigravityColors.BrandBlue)
+                                Text("完整文件", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     },
@@ -673,7 +673,7 @@ fun DiffReviewSheet(
                                     text = file.fileName,
                                     fontSize = 12.5.sp,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) AntigravityColors.BrandBlue else tokens.primaryText,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else tokens.primaryText,
                                     maxLines = 1
                                 )
                                 if (file.additions > 0) {
@@ -1060,7 +1060,7 @@ fun SubagentSessionSheet(
                             Icon(
                                 Icons.Rounded.AccountTree,
                                 contentDescription = null,
-                                tint = AntigravityColors.BrandBlue,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(

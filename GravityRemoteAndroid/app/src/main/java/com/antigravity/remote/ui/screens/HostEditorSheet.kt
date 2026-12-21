@@ -1,5 +1,6 @@
 package com.antigravity.remote.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -621,13 +622,13 @@ private fun HostManualFormContent(
                 if (isTesting) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = AntigravityColors.BrandBlue)
                 } else {
-                    Icon(Icons.Rounded.NetworkCheck, contentDescription = null, tint = AntigravityColors.BrandBlue, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.NetworkCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Text(
                     text = if (isTesting) "正在并发测试双通道…" else "测试局域网与外网连接",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (canTestOrSave) AntigravityColors.BrandBlue else tokens.tertiaryText
+                    color = if (canTestOrSave) MaterialTheme.colorScheme.primary else tokens.tertiaryText
                 )
             }
 
@@ -731,7 +732,7 @@ fun HostEditorSheet(
                         onDismiss()
                     }
                 ) {
-                    Text("保存", fontWeight = FontWeight.SemiBold, color = AntigravityColors.BrandBlue)
+                    Text("保存", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -871,13 +872,13 @@ fun HostEditorSheet(
                         if (isTesting) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = AntigravityColors.BrandBlue)
                         } else {
-                            Icon(Icons.Rounded.NetworkCheck, contentDescription = null, tint = AntigravityColors.BrandBlue, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.NetworkCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         }
                         Text(
                             text = if (isTesting) "正在并发测试双通道…" else "测试局域网与外网连接",
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (canTestOrSave) AntigravityColors.BrandBlue else tokens.tertiaryText
+                            color = if (canTestOrSave) MaterialTheme.colorScheme.primary else tokens.tertiaryText
                         )
                     }
 

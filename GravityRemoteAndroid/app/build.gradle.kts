@@ -28,21 +28,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    flavorDimensions += "island"
-    productFlavors {
-        create("official") {
-            dimension = "island"
-            applicationIdSuffix = ".official"
-            resValue("string", "app_name", "GravityRemote 官方岛")
-            buildConfigField("String", "ISLAND_MODE", "\"official\"")
-        }
-        create("coloros") {
-            dimension = "island"
-            applicationIdSuffix = ".coloros"
-            resValue("string", "app_name", "GravityRemote ColorOS")
-            buildConfigField("String", "ISLAND_MODE", "\"coloros\"")
-        }
-    }
     testOptions.unitTests.isIncludeAndroidResources = true
 
     signingConfigs {

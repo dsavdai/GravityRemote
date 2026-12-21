@@ -1,4 +1,4 @@
-name: Android Island APKs
+name: Android APK
 
 on:
   push:
@@ -27,32 +27,20 @@ jobs:
       - name: Install Android 36 with the runner SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Test and assemble both variants
-        run: ./gradlew testOfficialDebugUnitTest testColorosDebugUnitTest assembleOfficialDebug assembleColorosDebug
-      - name: Prepare installable APKs
-        run: |
-          cp app/build/outputs/apk/official/debug/app-official-debug.apk GravityRemote-Android-Official-Island.apk
-          cp app/build/outputs/apk/coloros/debug/app-coloros-debug.apk GravityRemote-Android-ColorOS-Island.apk
-      - name: Verify signatures and distinct application IDs
+      - name: Test and assemble Android APK
+        run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Verify signature and application ID
         run: |
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          for flavor in official coloros; do
-            apk="app/build/outputs/apk/$flavor/debug/app-$flavor-debug.apk"
-            "$tools/apksigner" verify "$apk"
-            "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/$flavor.txt"
-            grep -F "package: name='com.gravityremote.app.$flavor'" "$RUNNER_TEMP/$flavor.txt"
-          done
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.gravityremote.app'" "$RUNNER_TEMP/badging.txt"
+          mv "$apk" GravityRemote-Android.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: GravityRemote-Android-Official-Island
-          path: GravityRemoteAndroid/GravityRemote-Android-Official-Island.apk
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GravityRemote-Android-ColorOS-Island
-          path: GravityRemoteAndroid/GravityRemote-Android-ColorOS-Island.apk
+          name: GravityRemote-Android.apk
+          path: GravityRemoteAndroid/GravityRemote-Android.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 30

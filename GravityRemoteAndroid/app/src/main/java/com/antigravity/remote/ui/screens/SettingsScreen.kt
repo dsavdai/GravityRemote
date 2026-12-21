@@ -628,7 +628,6 @@ private fun IslandSettings(appState: AppState) {
     val tokens = LocalSurfaceTokens.current
     val island = appState.island
     val enabled = appState.preferences.liveIslandEnabled
-    val version = if (BuildConfig.ISLAND_MODE == "coloros") "ColorOS 流体云版" else "Android 16 官方版"
     var testAfterGrant by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         island.refreshPermissions()
@@ -672,7 +671,6 @@ private fun IslandSettings(appState: AppState) {
         if (value && !island.allowed) authorize(false)
     }
     Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IslandBadge("版本", version, null)
         IslandBadge("通知权限", if (island.allowed) "已允许" else "未开启", island.allowed)
         IslandBadge("canPostPromotedNotifications()",
             island.promotionAllowed?.toString() ?: "需 Android 16", island.promotionAllowed)

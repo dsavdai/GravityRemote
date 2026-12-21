@@ -3,6 +3,7 @@ package com.antigravity.remote.island
 import android.app.Notification
 import android.app.NotificationManager
 import com.antigravity.remote.BuildConfig
+import com.antigravity.remote.R
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,8 +14,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class LiveIslandNotificationBuilderTest {
     @Test @Config(sdk = [36])
-    fun bothFlavorsRequestPromotionWithTheExpectedTemplate() {
+    fun activeTasksPreferProgressStyleAndRequestPromotion() {
         val context = RuntimeEnvironment.getApplication()
+        assertEquals("com.gravityremote.app", BuildConfig.APPLICATION_ID)
+        assertEquals("GravityRemote", context.getString(R.string.app_name))
         val notification = LiveIslandNotificationBuilder(context).build(IslandContent.demo)
         val channel = context.getSystemService(NotificationManager::class.java)!!
             .getNotificationChannel(notification.channelId)
@@ -44,13 +47,21 @@ class LiveIslandNotificationBuilderTest {
         assertEquals("断开连接", notification.actions.single().title.toString())
         assertNotNull(notification.contentIntent)
         assertEquals(IslandContent.demo.title, notification.extras.getString(Notification.EXTRA_TITLE))
-        assertTrue(BuildConfig.APPLICATION_ID.endsWith("." + BuildConfig.ISLAND_MODE))
-        val expected = when (BuildConfig.ISLAND_MODE) {
-            "coloros" -> Notification.ProgressStyle::class.java
-            "official" -> Notification.BigTextStyle::class.java
-            else -> error("Unexpected island flavor")
-        }
-        assertEquals(expected.name, notification.extras.getString(Notification.EXTRA_TEMPLATE))
+        assertEquals(IslandContent.demo.body, notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals(Notification.ProgressStyle::class.java.name, notification.extras.getString(Notification.EXTRA_TEMPLATE))
+    }
+
+    @Test @Config(sdk = [36])
+    fun waitingTaskShowsProgressUntilCompleted() {
+        val builder = LiveIslandNotificationBuilder(RuntimeEnvironment.getApplication())
+        val waiting = builder.build(IslandContent.from(listOf(IslandTask("1", "审核", waiting = true))))
+        assertEquals("待确认", waiting.shortCriticalText)
+        assertEquals(Notification.ProgressStyle::class.java.name, waiting.extras.getString(Notification.EXTRA_TEMPLATE))
+
+        val completed = builder.build(IslandContent.completed)
+        assertEquals("已完成", completed.shortCriticalText)
+        assertEquals(Notification.BigTextStyle::class.java.name, completed.extras.getString(Notification.EXTRA_TEMPLATE))
+        assertEquals(IslandContent.completed.body, completed.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
     }
 
     @Test @Config(sdk = [33])

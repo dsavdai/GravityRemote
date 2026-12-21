@@ -9,7 +9,6 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
-import com.antigravity.remote.BuildConfig
 import com.antigravity.remote.MainActivity
 import com.antigravity.remote.R
 
@@ -30,10 +29,8 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
     }
 
     fun build(content: IslandContent): Notification {
-        // FluidCapsule's OPPO profile favors a progress template. Keep BigText as a safe fallback.
-        if (Build.VERSION.SDK_INT >= 36 && BuildConfig.ISLAND_MODE == "coloros" &&
-            content != IslandContent.completed
-        ) {
+        // ColorOS favors ProgressStyle for active tasks. Keep BigText as a safe fallback.
+        if (Build.VERSION.SDK_INT >= 36 && content != IslandContent.completed) {
             val candidate = runCatching { buildTemplate(content, progress = true) }.getOrNull()
             if (candidate != null) {
                 if (candidate.hasPromotableCharacteristics()) return candidate

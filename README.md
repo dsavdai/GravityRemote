@@ -34,7 +34,7 @@
 
 ## Windows 10 / 11 控制台
 
-此 [Fork](https://github.com/dsavdai/GravityRemote) 在 [上游 GravityRemote](https://github.com/miracle09140327/GravityRemote) 的基础上增加了 WinBridge。手机继续使用原版 iOS 或 Android 客户端。
+此 [Fork](https://github.com/dsavdai/GravityRemote) 在 [上游 GravityRemote](https://github.com/miracle09140327/GravityRemote) 的基础上增加了 WinBridge，Android 客户端已内置**灵动岛 / 流体云实时更新通知**（Android 16 Live Updates，已针对 ColorOS 优化）。
 
 - **自己启动**　打开并登录 Antigravity 桌面端，准备 Python 3.10+。[下载 ZIP](https://github.com/dsavdai/GravityRemote/archive/refs/heads/main.zip) 并完整解压，双击 [启动Windows控制台.bat](启动Windows控制台.bat)。首次启动会在本机编译托盘程序，不修改登录自启。
 - **交给 Agent 部署**　复制下面的提示词。默认部署会注册当前用户登录自启，并打开 [本机控制台](http://127.0.0.1:8765/console) 供手机扫码。
@@ -158,7 +158,7 @@ Windows 10/11 的 [WinBridge](WinBridge/) 提供以下功能。
 
 ## 安装与使用指南
 
-Windows 请使用[本 Fork 的源码部署步骤](#windows-deploy)。Mac、Android 和 iOS 安装包请前往[上游 Releases 页面](https://github.com/miracle09140327/GravityRemote/releases)下载。
+Windows 请使用[本 Fork 的源码部署步骤](#windows-deploy)。Android 统一版请从 [GitHub Actions](https://github.com/dsavdai/GravityRemote/actions/workflows/android-build.yml) 下载。Mac 和 iOS 安装包请前往[上游 Releases 页面](https://github.com/miracle09140327/GravityRemote/releases)下载。
 
 ### 1a. Mac 电脑端（macOS 13+，Apple Silicon & Intel 通用）
 1. 下载 **`GravityRemote-macOS-v1.0.0.dmg`**，双击打开并将 `GravityRemote.app` 拖入「应用程序」。
@@ -273,8 +273,9 @@ try {
 如果自动发现失败，请检查 Windows 防火墙是否允许 Python 访问专用网络（TCP 8765 和 mDNS UDP 5353），也可手动配对。Clash Verge、Clash、v2rayN 等启用代理或 TUN 时，建议将 `127.0.0.1`、局域网、`100.64.0.0/10` 和 `*.ts.net` 设为直连。外网可用 [Windows 版 Tailscale](https://tailscale.com/download/windows) 登录后在控制台开启 Funnel，或配置自定义 HTTPS 地址。开启 Funnel 会使移动端接口可从公网访问，请保护好令牌。
 
 ### 2. Android 手机端（Android 8.0+）
-1. 下载 **`GravityRemote-Android-v1.0.0.apk`** 并直接安装。
+1. 登录 GitHub，在 [Android APK 工作流](https://github.com/dsavdai/GravityRemote/actions/workflows/android-build.yml) 中打开 `main` 分支最近一次成功的构建，从 **Artifacts** 下载并解压，安装 `GravityRemote-Android.apk`（Debug 签名，产物保留 30 天）。
 2. 确保手机与电脑在同一 Wi-Fi 下，打开 App → **「设置」→「新建设备」**，从「自动发现」中点选你的电脑 并填入令牌；或者用手机相机直接扫电脑控制台上的二维码一键自动配对。
+3. 在「设置 → 灵动岛实时通知」中允许通知，点「测试上岛」查看效果。Android 16 上可在胶囊中查看「处理中」「待确认」「已完成」，展开通知可看任务列表，单个任务可点按直达会话。较早版本使用普通通知。
 
 ### 3. iPhone 端（iOS 27+）
 1. 本次发布的 **`GravityRemote-iOS-v1.0.0.ipa`** 为**不含任何个人签名与描述文件的纯正开源通用 IPA**（已剔除 Watch 扩展以减小体积并避免免费账号 App ID 数量受限）。
@@ -335,7 +336,7 @@ chmod +x setup.sh && ./setup.sh
 ```
 > 注：如需将 Mac 端打成类似 Release 的独立可分发 `.app` / `.dmg`，只需使用 `swiftc` 双架构编译 `MacBridge/GravityRemoteMacApp.swift` 并将 `MacBridge/` 全部文件打包进 `GravityRemote.app/Contents/Resources/MacBridge/` 即可。
 
-### Android 客户端（需要 JDK 17 或 JDK 21）
+### Android 客户端（Android SDK 36，CI 使用 JDK 17 构建、JDK 21 运行单元测试）
 ```bash
 cd GravityRemoteAndroid
 ./gradlew testDebugUnitTest assembleDebug

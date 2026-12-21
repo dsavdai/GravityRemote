@@ -47,6 +47,7 @@ import com.antigravity.remote.model.ConversationRunState
 import com.antigravity.remote.model.ConversationState
 import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.state.AppState
+import com.antigravity.remote.island.IslandContent
 import com.antigravity.remote.ui.components.WeChatStyleConversationRow
 import com.antigravity.remote.ui.theme.AmbientCanvasBackground
 import com.antigravity.remote.ui.theme.LocalSurfaceTokens
@@ -147,7 +148,18 @@ fun RunningConversationsScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                if (isAllEmpty) {
+                if (appState.island.testing) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("模拟 · " + IslandContent.demo.title, color = tokens.primaryText, fontWeight = FontWeight.Bold)
+                        Text(IslandContent.demo.body, color = tokens.secondaryText, lineHeight = 26.sp)
+                        androidx.compose.material3.TextButton(onClick = { appState.island.test(false) }) {
+                            Text("停止测试")
+                        }
+                    }
+                } else if (isAllEmpty) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()

@@ -1,5 +1,8 @@
 package com.antigravity.remote.state
 
+import com.antigravity.remote.island.LiveIslandController
+import com.antigravity.remote.island.islandTasks
+
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +105,10 @@ class AppState(private val context: Context) {
     // MARK: - Navigation & Lifecycle
     var selectedTab by mutableStateOf(MainTab.WORKSPACE)
     var isSceneActive by mutableStateOf(true)
+    internal val island = LiveIslandController(context, this, scope)
+    private var liveStudioAvailable by mutableStateOf(false)
+    internal val liveTasks
+        get() = islandTasks(conversations, studioOverview.takeIf { liveStudioAvailable })
     var viewingConversationId by mutableStateOf<String?>(null)
     var networkSnapshot by mutableStateOf(networkMonitor.snapshot.value)
 
@@ -271,6 +278,7 @@ class AppState(private val context: Context) {
         loadDiskCachesAsync()
         observeNetworkChanges()
         startLiveSyncLoop()
+        island.observe()
     }
 
     private fun loadPersistedState() {
@@ -661,6 +669,7 @@ class AppState(private val context: Context) {
     fun token(forHost: HostProfile): String = tokenStore.load(forHost.tokenKeychainAccount).orEmpty()
 
     private fun resetHostScopedState() {
+        liveStudioAvailable = false
         connectionGeneration += 1
         connectJob?.cancel()
         connectJob = null
@@ -1063,6 +1072,7 @@ class AppState(private val context: Context) {
                 is StudioFetchResult.Updated -> {
                     val overview = res.overview
                     studioOverview = overview
+                    liveStudioAvailable = true
                     lastKnownStudioRevision = overview.revision
                     isAntigravityOnline = overview.antigravityOnline
                     if (studioWorkspace != "all" && overview.workspaces.isNotEmpty() &&
@@ -3273,6 +3283,7 @@ class AppState(private val context: Context) {
     }
 
     fun handleForegroundChange(active: Boolean) {
+        if (active) island.refreshPermissions()
         val wasActive = isSceneActive
         isSceneActive = active
         if (!wasActive && active && networkSnapshot.isConnected && selectedHost != null) {
@@ -3306,6 +3317,15 @@ class AppState(private val context: Context) {
         val hasRunning = (studioOverview?.runningConversations ?: 0) > 0 ||
             conversations.any { it.runState.isActive }
         return if (hasRunning || viewingConversationId != null) 2_000L else 4_000L
+    }
+
+    internal suspend fun refreshIslandInBackground() {
+        if (isSceneActive || !networkSnapshot.isConnected || selectedHost == null) return
+        // Share the host-generation checks, conditional requests and cancellation of the UI client.
+        coroutineScope {
+            launch { refreshStudioOverview(silent = true) }
+            launch { refreshConversations(silent = true) }
+        }
     }
 
     private fun startLiveSyncLoop() {

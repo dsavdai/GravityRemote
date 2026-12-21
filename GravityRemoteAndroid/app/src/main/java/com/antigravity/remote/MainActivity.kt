@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import com.antigravity.remote.island.LiveIslandNotificationBuilder
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -20,11 +22,14 @@ import com.antigravity.remote.ui.RootAppScreen
 import com.antigravity.remote.ui.theme.AntigravityTheme
 
 class MainActivity : ComponentActivity() {
+    private val openIsland = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val appState = (application as AntigravityRemoteApplication).appState
         intent?.data?.let { appState.importPairingUri(it) }
+        openIsland.value = savedInstanceState == null && intent.action == LiveIslandNotificationBuilder.OPEN
         val sysNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val initialDark = when (appState.preferences.appearanceMode) {
             AppAppearanceMode.SYSTEM -> sysNight
@@ -82,7 +87,7 @@ class MainActivity : ComponentActivity() {
                 appearanceMode = prefs.appearanceMode,
                 surfaceMaterial = prefs.surfaceMaterial
             ) {
-                RootAppScreen(appState = appState)
+                RootAppScreen(appState, openIsland.value) { openIsland.value = false }
             }
         }
     }
@@ -90,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        openIsland.value = intent.action == LiveIslandNotificationBuilder.OPEN
         val appState = (application as AntigravityRemoteApplication).appState
         intent.data?.let { appState.importPairingUri(it) }
     }

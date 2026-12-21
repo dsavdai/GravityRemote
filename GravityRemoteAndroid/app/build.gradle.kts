@@ -16,17 +16,34 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.antigravity.remote"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.gravityremote.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    flavorDimensions += "island"
+    productFlavors {
+        create("official") {
+            dimension = "island"
+            applicationIdSuffix = ".official"
+            resValue("string", "app_name", "GravityRemote 官方岛")
+            buildConfigField("String", "ISLAND_MODE", "\"official\"")
+        }
+        create("coloros") {
+            dimension = "island"
+            applicationIdSuffix = ".coloros"
+            resValue("string", "app_name", "GravityRemote ColorOS")
+            buildConfigField("String", "ISLAND_MODE", "\"coloros\"")
+        }
+    }
+    testOptions.unitTests.isIncludeAndroidResources = true
 
     signingConfigs {
         create("release") {
@@ -84,7 +101,7 @@ dependencies {
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
@@ -103,6 +120,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

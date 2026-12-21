@@ -1,6 +1,13 @@
 package com.antigravity.remote.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -332,6 +339,9 @@ fun SettingsScreen(appState: AppState) {
             }
 
             // 3. 模型与偏好（点击默认模型呼出完整 ModelAndEffortSheet）
+            SectionHeader("灵动岛 / 实时更新")
+            SettingsCard { IslandSettings(appState) }
+
             SectionHeader("模型与偏好")
             SettingsCard {
                 Row(
@@ -610,6 +620,114 @@ fun SettingsScreen(appState: AppState) {
                 TextButton(onClick = { showClearCacheConfirm = false }) { Text("取消") }
             }
         )
+    }
+}
+
+@Composable
+private fun IslandSettings(appState: AppState) {
+    val context = LocalContext.current
+    val tokens = LocalSurfaceTokens.current
+    val island = appState.island
+    val enabled = appState.preferences.liveIslandEnabled
+    val version = if (BuildConfig.ISLAND_MODE == "coloros") "ColorOS 流体云版" else "Android 16 官方版"
+    var testAfterGrant by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        island.refreshPermissions()
+        onPauseOrDispose { }
+    }
+
+    fun openSettings(promote: Boolean) {
+        val actions = buildList {
+            if (promote && Build.VERSION.SDK_INT >= 36) add(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+            add(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            add(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        }
+        for (action in actions) {
+            val intent = Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
+                intent.data = Uri.fromParts("package", context.packageName, null)
+            }
+            if (runCatching { context.startActivity(intent) }.isSuccess) return
+        }
+        appState.showBanner("请在系统设置中打开应用通知")
+    }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        island.refreshPermissions()
+        if (granted && testAfterGrant) island.test(true)
+        if (!granted) openSettings(false)
+        testAfterGrant = false
+    }
+    fun authorize(test: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            testAfterGrant = test
+            request.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openSettings(island.allowed)
+        }
+    }
+
+    SettingsToggleRow("灵动岛实时通知", enabled) { value ->
+        appState.updatePreferences { it.copy(liveIslandEnabled = value) }
+        if (value && !island.allowed) authorize(false)
+    }
+    Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IslandBadge("版本", version, null)
+        IslandBadge("通知权限", if (island.allowed) "已允许" else "未开启", island.allowed)
+        IslandBadge("canPostPromotedNotifications()",
+            island.promotionAllowed?.toString() ?: "需 Android 16", island.promotionAllowed)
+        IslandBadge("hasPromotableCharacteristics()",
+            island.promotable?.toString() ?: if (Build.VERSION.SDK_INT < 36) "需 Android 16" else "未发送",
+            island.promotable)
+        if (island.paused && !island.testing) {
+            TextButton(onClick = island::resume) { Text("恢复当前任务通知") }
+        }
+        Text(
+            if (island.testing) "正在模拟两个任务，点按通知可查看演示。"
+            else "通知会显示会话标题。断开连接只停止本批任务的通知同步。",
+            fontSize = 12.sp, color = tokens.secondaryText
+        )
+    }
+    TextButton(onClick = { authorize(false) }, modifier = Modifier.fillMaxWidth()) {
+        Text(when {
+            !island.allowed -> "允许通知"
+            island.promotionAllowed == false -> "允许实时更新"
+            island.promotionAllowed == true -> "实时更新设置"
+            else -> "系统通知设置"
+        })
+    }
+    HorizontalDivider(color = tokens.cardBorder)
+    TextButton(
+        enabled = enabled,
+        onClick = {
+            if (island.testing) island.test(false)
+            else if (island.allowed) island.test(true)
+            else authorize(true)
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(if (island.testing) "停止测试" else "测试上岛（模拟 2 个运行中任务）")
+    }
+}
+
+@Composable
+private fun IslandBadge(label: String, value: String, ok: Boolean?) {
+    val tokens = LocalSurfaceTokens.current
+    val bg = when (ok) {
+        true -> tokens.successBg
+        false -> tokens.dangerBg
+        null -> tokens.subtleFill
+    }
+    val fg = when (ok) {
+        true -> tokens.successText
+        false -> tokens.dangerText
+        null -> tokens.secondaryText
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, color = tokens.secondaryText, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg,
+            modifier = Modifier.background(bg, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp))
     }
 }
 

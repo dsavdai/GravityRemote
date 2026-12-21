@@ -335,6 +335,7 @@ data class AppPreferences(
     val defaultOrchestratorPlannerRaw: String = OrchestratorPlannerModel.NEON.id,
     val permissionPresetRaw: String = ToolPermissionPreset.AUTO.rawValue,
     val autoReconnect: Boolean = true,
+    val liveIslandEnabled: Boolean = true,
     val showCodeLineNumbers: Boolean = true,
     val showQuotaPaceBadges: Boolean = true,
     val autoCollapseThinkingAfterDone: Boolean = true,

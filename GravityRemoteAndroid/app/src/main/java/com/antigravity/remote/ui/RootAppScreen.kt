@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -86,9 +87,19 @@ private object Route {
 }
 
 @Composable
-fun RootAppScreen(appState: AppState) {
+fun RootAppScreen(appState: AppState, openIsland: Boolean, onIslandOpened: () -> Unit) {
     val tokens = LocalSurfaceTokens.current
     val navController = rememberNavController()
+    LaunchedEffect(openIsland) {
+        if (openIsland) {
+            val id = appState.island.content.value?.conversationId
+            navController.navigate(id?.let { Route.chat(it) } ?: Route.RUNNING) {
+                popUpTo(Route.MAIN)
+                launchSingleTop = true
+            }
+            onIslandOpened()
+        }
+    }
     val stateHolder = rememberSaveableStateHolder()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: Route.MAIN

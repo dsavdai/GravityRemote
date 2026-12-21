@@ -1,0 +1,47 @@
+name: Android Island APKs
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: GravityRemoteAndroid
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and assemble both variants
+        run: ./gradlew testOfficialDebugUnitTest testColorosDebugUnitTest assembleOfficialDebug assembleColorosDebug
+      - name: Prepare installable APKs
+        run: |
+          cp app/build/outputs/apk/official/debug/app-official-debug.apk GravityRemote-Android-Official-Island.apk
+          cp app/build/outputs/apk/coloros/debug/app-coloros-debug.apk GravityRemote-Android-ColorOS-Island.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GravityRemote-Android-Official-Island
+          path: GravityRemoteAndroid/GravityRemote-Android-Official-Island.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GravityRemote-Android-ColorOS-Island
+          path: GravityRemoteAndroid/GravityRemote-Android-ColorOS-Island.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

@@ -1378,7 +1378,7 @@ class AppState(private val context: Context) {
             val existingIds = conversations.map { it.id }.toSet()
             val appended = incoming.filterNot { existingIds.contains(it.id) }
             if (appended.isNotEmpty()) {
-                observeTasks(appended)
+                transitions.observe(appended, historical = true) { }
                 conversations = conversations + appended
                 loadedExtraConversationPages = true
             }

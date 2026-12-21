@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from fcm_push import FcmPushManager
+from fcm_push import FcmPushManager, _post
 
 
 class PushTests(unittest.TestCase):
@@ -85,3 +85,23 @@ class PushTests(unittest.TestCase):
         self.push._expires -= 3500
         self.push.access_token()
         self.assertEqual(post.call_count, 2)
+
+    def test_explicit_idle_without_trajectory_and_sensitive_preview(self):
+        self.push.observe({"c": {"activityMode": "running"}})
+        self.push.observe({}, {"c": {"state": {"runState": "RUN_STATE_IDLE", "updateTime": "t"}}})
+        event = self.push._queue.get_nowait()
+        self.push._preview = lambda cid: "password: private"
+        self.assertEqual(self.push._event(*event)["body"], "任务已执行完成，点按查看结果。")
+        self.push._preview = lambda cid: "done " * 100
+        self.assertEqual(len(self.push._event(*event)["body"]), 80)
+        self.push.observe({"c": {"activityMode": "running"}})
+        self.push.observe({})
+        self.assertTrue(self.push._queue.empty())
+
+    @patch.dict(os.environ, HTTPS_PROXY="http://127.0.0.1:7897")
+    @patch("fcm_push.urllib.request.build_opener")
+    def test_closed_proxy_retries_direct(self, opener):
+        opener.return_value.open.side_effect = [ConnectionRefusedError(), io.BytesIO(b'{"ok": true}')]
+        self.assertTrue(_post("https://oauth2.googleapis.com/token", b"", {})["ok"])
+        self.assertEqual([call.args[0].proxies for call in opener.call_args_list],
+                         [{"https": "http://127.0.0.1:7897"}, {}])

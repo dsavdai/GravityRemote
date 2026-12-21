@@ -54,6 +54,18 @@ class TaskAlertNotifierTest {
     }
 
     @Test
+    fun matchingKeysDoNotSuppressTheNextTurnWhenDeliveryOrderReverses() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context.getSystemService(NotificationManager::class.java)!!).setNotificationsEnabled(true)
+        val notifier = TaskAlertNotifier(context, { true }, { null })
+        assertTrue(notifier.post(event))
+        assertFalse(notifier.post(event, remote = true))
+        val next = event.copy(eventKey = "second")
+        assertTrue(notifier.post(next, remote = true))
+        assertFalse(notifier.post(next))
+    }
+
+    @Test
     fun baselineAndStandbyAreQuiet() {
         val tracker = TaskTransitions()
         val alerts = mutableListOf<TaskAlert>()
@@ -63,6 +75,9 @@ class TaskAlertNotifierTest {
         }
         listOf("waiting", "running", "standby", "idle", "running", "waiting", "waiting", "running", "idle")
             .forEach { poll(it) }
+        val older = RemoteConversation("old", state = ConversationState(needsDecision = true))
+        tracker.observe(listOf(older), historical = true) { alerts.add(it) }
+        tracker.observe(listOf(older)) { alerts.add(it) }
         assertEquals(listOf("a:task_decision:42", "a:task_completed:42"), alerts.map { it.eventKey })
     }
 }

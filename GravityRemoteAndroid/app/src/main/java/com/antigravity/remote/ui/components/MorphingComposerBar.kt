@@ -98,6 +98,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+// Keep the editor's window and IME focused while this menu is open.
+internal val attachmentMenuProperties = PopupProperties(
+    focusable = false, dismissOnBackPress = true, dismissOnClickOutside = true
+)
+
 private const val MAX_ATTACHMENTS = 8
 private const val MAX_ATTACHMENT_BYTES = 18 * 1024 * 1024
 private const val MAX_RAW_IMAGE_BYTES = 40 * 1024 * 1024
@@ -470,9 +475,7 @@ fun MorphingComposerBar(
 
                         ExpressiveMenu(
                             expanded = showAttachMenu,
-                            properties = PopupProperties(
-                                focusable = false, dismissOnBackPress = true, dismissOnClickOutside = true
-                            ),
+                            properties = attachmentMenuProperties,
                             onDismissRequest = { showAttachMenu = false }
                         ) {
                             ExpressiveMenuItem(

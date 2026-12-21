@@ -51,6 +51,7 @@ import com.antigravity.remote.state.AppState
 import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import com.antigravity.remote.ui.components.MorphingComposerBar
 import com.antigravity.remote.ui.components.PredictiveBackFullscreenDialog
+import com.antigravity.remote.ui.components.attachmentMenuProperties
 import com.antigravity.remote.ui.theme.AntigravityTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -151,16 +152,21 @@ class ExpressiveInteractionTest {
 
     @Test
     fun disabledNotificationBadgeRequestsPermission() {
-        var requested = false
+        val actions = mutableListOf<String>()
         compose.setContent {
-            IslandBadge("通知权限", "未开启", false, { requested = true }, "申请通知权限")
+            Column {
+                IslandPermissionBadges(false, false,
+                    onRequest = { actions.add("request") }, onPromote = { actions.add("promote") })
+            }
         }
         compose.onNodeWithText("未开启").performClick()
-        compose.runOnIdle { assertTrue(requested) }
+        compose.onNodeWithText("false").performClick()
+        compose.runOnIdle { assertEquals(listOf("request", "promote"), actions) }
     }
 
     @Test
     fun attachmentPopupPreservesInputFocusAndBackDismisses() {
+        assertTrue(!attachmentMenuProperties.focusable && attachmentMenuProperties.dismissOnClickOutside)
         lateinit var dispatcher: OnBackPressedDispatcher
         compose.setContent {
             dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher

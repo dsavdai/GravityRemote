@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.antigravity.remote.push.TaskAlertNotifier
 import com.antigravity.remote.state.AppState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -25,6 +26,8 @@ internal class LiveIslandController(
     private val scope: CoroutineScope
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)!!
+    var taskAlertsAllowed by mutableStateOf(false)
+        private set
     var allowed by mutableStateOf(false)
         private set
     var promotionAllowed by mutableStateOf<Boolean?>(null)
@@ -57,9 +60,12 @@ internal class LiveIslandController(
     }
 
     fun refreshPermissions() {
-        allowed = (Build.VERSION.SDK_INT < 33 ||
+        val appAllowed = (Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            manager.areNotificationsEnabled() &&
+            manager.areNotificationsEnabled()
+        taskAlertsAllowed = appAllowed &&
+            manager.getNotificationChannel(TaskAlertNotifier.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+        allowed = appAllowed &&
             manager.getNotificationChannel(LiveIslandNotificationBuilder.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
         promotionAllowed = if (Build.VERSION.SDK_INT >= 36) manager.canPostPromotedNotifications() else null
         if (content.value != null) checkPostedNotification()

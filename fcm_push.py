@@ -132,15 +132,15 @@ class FcmPushManager:
 
     def _save(self, devices):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as fp:
-            tmp = Path(fp.name)
-            try:
+        fp = tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False)
+        tmp = Path(fp.name)
+        try:
+            with fp:
                 fp.write(json.dumps(devices).encode())
-                fp.close()
-                tmp.replace(self.path)
-                self.devices = devices
-            finally:
-                tmp.unlink(missing_ok=True)
+            tmp.replace(self.path)
+            self.devices = devices
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def register(self, data):
         token, package, device, name = (data.get(k, "") for k in
@@ -221,11 +221,24 @@ class FcmPushManager:
                                  title="🔔 推送测试成功 · GravityRemote",
                                  body="FCM 远程唤醒与任务通知链路已接通。"), token)
 
-    def observe(self, snapshots):
-        # Called only by the Studio poll thread. Missing rows never imply completion.
+    def observe(self, snapshots, conversations=None):
+        # Only the Studio poll thread writes these maps. Never infer idle from absence.
         previous = self._previous
         self._previous = {}
-        for cid, row in snapshots.items():
+        rows = dict(snapshots)
+        # ListConversations can expose a running task before its trajectory exists.
+        # Accept an explicit idle response for such a task, even if it never got a trajectory.
+        for cid, conv in (conversations or {}).items():
+            annotations = conv.get("annotations") or {}
+            if annotations.get("archived"):
+                rows.pop(cid, None)
+            elif cid not in rows and previous and previous.get(cid) == "running":
+                state = conv.get("state") or {}
+                if state.get("runState") == "RUN_STATE_IDLE":
+                    rows[cid] = dict(activityMode=state.get("activityMode") or "idle",
+                                     needsDecision=state.get("needsDecision"),
+                                     title=annotations.get("title"), updatedAt=state.get("updateTime"))
+        for cid, row in rows.items():
             if row.get("archived"):
                 continue
             mode = "waiting" if row.get("needsDecision") else row.get("activityMode")
@@ -248,20 +261,23 @@ class FcmPushManager:
                 except queue.Full:
                     logging.warning("FCM delivery queue full")
 
+    def _event(self, cid, kind, key, row):
+        decision = kind == "task_decision"
+        title = row.get("title") or "会话"
+        if SENSITIVE.search(title):
+            title = "会话"
+        prefix = "💬 等待你的决策" if decision else "✅ 任务已完成"
+        body = row.get("decisionSummary") if decision else self._preview(cid)
+        if not body or SENSITIVE.search(body) or (decision and body == "等待你的决策"):
+            body = "请打开会话查看并确认选项。" if decision else "任务已执行完成，点按查看结果。"
+        return dict(type=kind, conversationId=cid, eventKey=key,
+                    title=f"{prefix} · {title[:80]}", body=" ".join(body.split())[:80])
+
     def _worker(self):
         while True:
-            cid, kind, key, row = self._queue.get()
+            event = self._queue.get()
             try:
-                decision = kind == "task_decision"
-                title = row.get("title") or "会话"
-                if SENSITIVE.search(title):
-                    title = "会话"
-                prefix = "💬 等待你的决策" if decision else "✅ 任务已完成"
-                body = row.get("decisionSummary") if decision else self._preview(cid)
-                if not body or SENSITIVE.search(body):
-                    body = "请打开会话查看并确认选项。" if decision else "任务已执行完成，点按查看结果。"
-                self.deliver(dict(type=kind, conversationId=cid, eventKey=key,
-                                  title=f"{prefix} · {title[:80]}", body=" ".join(body.split())[:80]))
+                self.deliver(self._event(*event))
             except Exception as exc:
                 logging.warning("FCM event failed (%s)", type(exc).__name__)
             finally:

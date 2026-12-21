@@ -27,7 +27,7 @@ internal class TaskTransitions {
         seeded = false
     }
 
-    fun observe(rows: List<RemoteConversation>, emit: (TaskAlert) -> Unit) {
+    fun observe(rows: List<RemoteConversation>, historical: Boolean = false, emit: (TaskAlert) -> Unit) {
         rows.forEach { row ->
             if (row.isArchived) {
                 modes.remove(row.id)
@@ -41,7 +41,7 @@ internal class TaskTransitions {
                 else -> row.resolvedActivityMode
             }
             val old = modes.put(row.id, mode)
-            if (!seeded || old == mode) return@forEach
+            if (!seeded || historical || old == mode) return@forEach
             val decision = mode == ConversationActivityMode.WAITING
             if (!decision && !(old == ConversationActivityMode.RUNNING && mode == ConversationActivityMode.IDLE)) {
                 return@forEach
@@ -76,17 +76,26 @@ internal class TaskAlertNotifier(
     private fun duplicate(alert: TaskAlert, remote: Boolean): Boolean = synchronized(history) {
         val recent = JSONArray(history.getString("recent", "[]") ?: "[]")
         val now = System.currentTimeMillis()
-        var matched = false
-        for (i in 0 until recent.length()) {
+        var counterpart: JSONObject? = null
+        for (i in recent.length() - 1 downTo 0) {
             val item = recent.getJSONObject(i)
-            if (item.optString("key") == alert.eventKey) return@synchronized true
-            if (item.optBoolean("remote") != remote && item.optString("id") == alert.conversationId &&
+            val otherSource = item.optBoolean("remote") != remote
+            if (item.optString("key") == alert.eventKey) {
+                if (otherSource && !item.optBoolean("paired")) {
+                    item.put("paired", true)
+                    history.edit().putString("recent", recent.toString()).apply()
+                }
+                return@synchronized true
+            }
+            if (counterpart == null && otherSource && item.optString("id") == alert.conversationId &&
                 item.optString("type") == alert.type && now - item.optLong("at") in 0L..90_000L &&
                 !item.optBoolean("paired")) {
-                item.put("paired", true)
-                matched = true
+                counterpart = item
             }
         }
+        // Match only one turn. A second task can complete within the same 90 seconds.
+        val matched = counterpart != null
+        counterpart?.put("paired", true)
         if (recent.length() >= 64) recent.remove(0)
         recent.put(JSONObject().put("key", alert.eventKey).put("at", now).put("remote", remote)
             .put("paired", matched).put("id", alert.conversationId).put("type", alert.type))

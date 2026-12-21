@@ -673,7 +673,7 @@ private fun IslandSettings(appState: AppState) {
         if (!granted) openSettings(false)
         testAfterGrant = false
     }
-    fun authorize(test: Boolean, taskTest: Boolean = false) {
+    fun authorize(test: Boolean, taskTest: Boolean = false, taskPermission: Boolean = false) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -681,7 +681,7 @@ private fun IslandSettings(appState: AppState) {
             testAfterGrant = test
             request.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            openSettings(island.allowed)
+            openSettings(!taskPermission && island.allowed)
         }
     }
 
@@ -725,13 +725,8 @@ private fun IslandSettings(appState: AppState) {
             Modifier.fillMaxWidth().settingSurface().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            IslandBadge("通知权限", if (island.allowed) "已允许" else "未开启", island.allowed,
-                onClick = if (!island.allowed) ({ authorize(false) }) else null,
-                onClickLabel = "申请通知权限")
-            IslandBadge("canPostPromotedNotifications()",
-                island.promotionAllowed?.toString() ?: "需 Android 16", island.promotionAllowed,
-                onClick = if (island.promotionAllowed == false) ({ openSettings(true) }) else null,
-                onClickLabel = "允许实时更新")
+            IslandPermissionBadges(island.allowed, island.promotionAllowed,
+                onRequest = { authorize(false) }, onPromote = { openSettings(true) })
             IslandBadge("hasPromotableCharacteristics()",
                 island.promotable?.toString() ?: if (Build.VERSION.SDK_INT < 36) "需 Android 16" else "未发送",
                 island.promotable)
@@ -751,7 +746,7 @@ private fun IslandSettings(appState: AppState) {
         Modifier.fillMaxWidth().settingSurface()
             .toggleable(value = alerts, role = Role.Switch, onValueChange = { value ->
                 appState.updatePreferences { it.copy(taskAlertsEnabled = value) }
-                if (value && !island.allowed) authorize(false)
+                if (value && !island.taskAlertsAllowed) authorize(false, taskPermission = true)
             })
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -760,7 +755,7 @@ private fun IslandSettings(appState: AppState) {
             Text("任务完成与待决策推送", style = MaterialTheme.typography.bodyLarge)
             Text(when {
                 !alerts -> "已关闭"
-                !island.allowed -> "已开启 · 待授权"
+                !island.taskAlertsAllowed -> "已开启 · 待授权"
                 appState.fcmReady -> "已开启 · FCM 远程唤醒就绪"
                 else -> "已开启 · 本地通知"
             }, style = MaterialTheme.typography.bodySmall, color = tokens.secondaryText)
@@ -769,7 +764,7 @@ private fun IslandSettings(appState: AppState) {
     }
     TextButton(
         onClick = {
-            if (island.allowed) appState.testTaskAlert() else authorize(false, taskTest = true)
+            if (island.taskAlertsAllowed) appState.testTaskAlert() else authorize(false, taskTest = true, taskPermission = true)
         },
         modifier = Modifier.fillMaxWidth().settingSurface()
     ) { Text("发送测试推送") }
@@ -822,7 +817,18 @@ internal fun IslandSettingsMenu(
 }
 
 @Composable
-internal fun IslandBadge(
+internal fun IslandPermissionBadges(
+    allowed: Boolean, promotionAllowed: Boolean?, onRequest: () -> Unit, onPromote: () -> Unit
+) {
+    IslandBadge("通知权限", if (allowed) "已允许" else "未开启", allowed,
+        onClick = if (allowed) null else onRequest, onClickLabel = "申请通知权限")
+    IslandBadge("canPostPromotedNotifications()", promotionAllowed?.toString() ?: "需 Android 16",
+        promotionAllowed, onClick = if (promotionAllowed == false) onPromote else null,
+        onClickLabel = "允许实时更新")
+}
+
+@Composable
+private fun IslandBadge(
     label: String, value: String, ok: Boolean?,
     onClick: (() -> Unit)? = null, onClickLabel: String? = null
 ) {

@@ -2401,7 +2401,7 @@ class StudioEngine:
                 self._dirty_cache = True
 
         if trajs_resp is not None:
-            PUSH.observe(activity_by_id)
+            PUSH.observe(activity_by_id, conv_by_id)
 
         # 按最近更新优先增量拉取（单轮最多拉取 8 个避免阻塞，剩余下轮快速补齐）
         stale.sort(key=lambda it: it[1]["lastModifiedSec"], reverse=True)

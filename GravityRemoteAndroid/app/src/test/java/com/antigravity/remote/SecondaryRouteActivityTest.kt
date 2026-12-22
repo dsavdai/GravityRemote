@@ -62,7 +62,8 @@ class SecondaryRouteActivityTest {
         assertFalse(chat.get().onBackPressedDispatcher.hasEnabledCallbacks())
 
         chat.pause()
-        main.restart().start().resume()
+        // On API 36 Robolectric calls performRestart(true), which already runs onStart.
+        main.restart().resume()
         chat.stop().destroy()
         assertTrue(state.isSceneActive)
         main.pause().stop().destroy()

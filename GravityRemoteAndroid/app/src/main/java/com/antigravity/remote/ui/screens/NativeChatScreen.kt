@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -90,6 +91,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antigravity.remote.model.ArtifactItem
+import com.antigravity.remote.model.ChatMessage
 import com.antigravity.remote.model.ChatRole
 import com.antigravity.remote.model.ConversationDetectedModel
 import com.antigravity.remote.model.PendingComposerAttachment
@@ -112,6 +114,19 @@ import com.antigravity.remote.ui.theme.SemanticBlue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+
+// An inline tool can become a tall question without changing any list or segment counts.
+@Composable
+internal fun FollowWaitingQuestion(messages: List<ChatMessage>, listState: LazyListState) {
+    val pending = messages.lastOrNull { it.role == ChatRole.ASSISTANT }
+        ?.toolCalls?.lastOrNull { it.askQuestion?.status == "waiting" }
+    LaunchedEffect(pending?.id, pending?.askQuestion) {
+        if (pending == null) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        val anchor = listState.layoutInfo.totalItemsCount - 1
+        if (anchor >= 0) listState.scrollToItem(anchor)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -244,6 +259,7 @@ fun NativeChatScreen(
         }
     }
 
+    FollowWaitingQuestion(visibleMessages, listState)
     val lastMsg = visibleMessages.lastOrNull()
     LaunchedEffect(
         visibleMessages.size,

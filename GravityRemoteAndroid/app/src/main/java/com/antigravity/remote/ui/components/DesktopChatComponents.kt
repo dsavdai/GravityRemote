@@ -879,7 +879,19 @@ fun DesktopAssistantTurnView(
         isLive
     ) {
         if (message.timelineSegments.isNotEmpty()) {
-            message.timelineSegments
+            // A history refresh may upgrade toolCalls before its matching timeline slot.
+            val questions = message.toolCalls.filter { it.askQuestion != null }.associateBy { it.id }
+            if (questions.isEmpty()) message.timelineSegments else buildList {
+                val missing = questions.toMutableMap()
+                for (segment in message.timelineSegments) {
+                    val question = segment.tool?.let { missing.remove(it.id) }
+                    add(if (question == null) segment else segment.copy(tool = question))
+                }
+                for (tool in missing.values) {
+                    add(ChatTimelineSegment(id = "question-${tool.id}", kind = "tool", tool = tool,
+                        stepIndex = tool.stepIndex, createdAt = tool.startedAt))
+                }
+            }
         } else {
             buildList {
                 if (message.thinking.isNotEmpty() || message.isThinkingActive) {

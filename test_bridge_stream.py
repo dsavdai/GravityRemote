@@ -118,6 +118,23 @@ class StreamTests:
             if state == "answered":
                 self.assertEqual(snapshot["answers"][0]["selectedOptionIds"], ["one"])
 
+    def test_inline_question_replaces_slot_without_changing_counts(self):
+        planner = {"type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE", "status": "CORTEX_STEP_STATUS_DONE",
+                   "plannerResponse": {"thinking": "thinking", "toolCalls": [{"id": "slot", "name": "ask_question"}]}}
+        steps = [user("go"), planner]
+        parse = self.bridge.parse_trajectory_steps_to_messages
+        before = parse("test", steps, is_running=True)[-1]
+        after = parse("test", steps + [ask()], is_running=True)[-1]
+        for key in ("content", "thinking", "toolCalls", "timelineSegments"):
+            self.assertEqual(len(before[key]), len(after[key]))
+        self.assertNotIn("askQuestion", before["toolCalls"][-1])
+        tool = after["toolCalls"][-1]
+        self.assertEqual(tool, after["timelineSegments"][-1]["tool"])
+        self.assertEqual(tool["askQuestion"]["status"], "waiting")
+        event = self.poll(steps, steps + [ask()], steps + [ask("DONE")])[1][0]
+        self.assertEqual(event["stepIndex"], event["askQuestion"]["stepIndex"])
+        self.assertEqual(event["askQuestion"]["questions"], tool["askQuestion"]["questions"])
+
     def test_question_snapshot_replay(self):
         first = [user("go"), ask()]
         changed = [user("go"), ask(text="Updated")]

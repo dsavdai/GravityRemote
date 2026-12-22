@@ -1638,7 +1638,14 @@ class AppState(private val context: Context) {
                         }
                     }
 
-                    if (!streamingConversationIds.contains(conversationId)) {
+                    if (conversationId in streamingConversationIds) {
+                        // Recover a missed SSE question without replacing local deltas or message IDs.
+                        waitingQuestionEvent(resp.messages)?.let { event ->
+                            activeAssistantIds[conversationId]?.let { id ->
+                                applyStreamEvent(event, conversationId, id)
+                            }
+                        }
+                    } else {
                         val existing = messagesByConversation[conversationId].orEmpty()
                         val (rawMerged, consumedIds) = mergeHistoryWithPendingLocals(
                             remoteMessages = resp.messages,
@@ -2807,7 +2814,10 @@ class AppState(private val context: Context) {
         if (event.askQuestion != null) {
             val messages = messagesByConversation[conversationId].orEmpty()
             val target = messages.lastOrNull { msg -> msg.toolCalls.any { it.id == event.toolId } }
-            mutateMessage(conversationId, target?.id ?: assistantMessageId) { msg ->
+                ?: messages.lastOrNull { it.id == assistantMessageId }
+                ?: messages.lastOrNull { it.role == ChatRole.ASSISTANT && it.isStreaming }
+                ?: return
+            mutateMessage(conversationId, target.id) { msg ->
                 val updated = applyStreamSnapshot(msg, event, now)
                 if (updated === msg || !msg.isThinkingActive) updated else updated.copy(
                     timelineSegments = closeActiveThinkingSegments(updated.timelineSegments, msg.thinkingDurationSeconds, now)
@@ -3460,7 +3470,13 @@ class AppState(private val context: Context) {
                         refreshConversations(includeArchived = true, silent = true)
 
                         val viewingId = viewingConversationId
-                        if (viewingId != null && !streamingConversationIds.contains(viewingId)) {
+                        if (viewingId != null && viewingId in streamingConversationIds) {
+                            val viewing = conversations.firstOrNull { it.id == viewingId }
+                            val assistant = messagesByConversation[viewingId]?.lastOrNull { it.role == ChatRole.ASSISTANT }
+                            if (viewing?.needsDecision == true &&
+                                assistant?.toolCalls.orEmpty().none { it.askQuestion?.status == "waiting" }
+                            ) loadConversationHistory(viewingId)
+                        } else if (viewingId != null) {
                             val nowMs = System.currentTimeMillis()
                             val isViewingActive = conversations.firstOrNull { it.id == viewingId }?.runState?.isActive == true
                             val hasLocalMsgs = !messagesByConversation[viewingId].isNullOrEmpty()
@@ -3776,6 +3792,14 @@ class AppState(private val context: Context) {
     }
 
     companion object {
+        internal fun waitingQuestionEvent(messages: List<ChatMessage>): StreamEventPayload? {
+            val tail = messages.lastOrNull() ?: return null
+            if (tail.role != ChatRole.ASSISTANT) return null
+            val tool = tail.toolCalls.lastOrNull { it.askQuestion?.status == "waiting" } ?: return null
+            return StreamEventPayload(type = "tool_call_start", toolId = tool.id,
+                stepIndex = tool.stepIndex, askQuestion = tool.askQuestion)
+        }
+
         internal fun withQuestion(msg: ChatMessage, tool: ToolCallItem, question: AskQuestion): ChatMessage {
             if (tool.askQuestion == question) return msg
             val updated = tool.copy(
@@ -3831,7 +3855,7 @@ class AppState(private val context: Context) {
         ): ChatMessage {
             event.askQuestion?.let { question ->
                 val id = event.toolId ?: return msg
-                if (question.questions.isEmpty() || event.stepIndex != question.stepIndex) return msg
+                if (question.questions.isEmpty() || (event.stepIndex != null && event.stepIndex != question.stepIndex)) return msg
                 val latest = msg.toolCalls.mapNotNull { it.askQuestion?.stepIndex }.maxOrNull()
                 if (latest != null && question.stepIndex < latest) return msg
                 val existing = msg.toolCalls.firstOrNull { it.id == id || it.askQuestion?.stepIndex == question.stepIndex }

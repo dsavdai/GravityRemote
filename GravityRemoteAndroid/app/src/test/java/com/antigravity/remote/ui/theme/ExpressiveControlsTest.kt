@@ -1,6 +1,20 @@
 package com.antigravity.remote.ui.theme
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import com.antigravity.remote.model.ChatMessage
+import com.antigravity.remote.model.StreamEventPayload
+import com.antigravity.remote.model.QuestionSubmission
+import com.antigravity.remote.state.AppState
+import com.antigravity.remote.ui.components.DesktopTurnView
+import com.antigravity.remote.ui.screens.FollowWaitingQuestion
+import kotlinx.serialization.json.Json
 import androidx.compose.ui.test.assertIsNotEnabled
 import com.antigravity.remote.model.AskQuestion
 import com.antigravity.remote.model.QuestionEntry
@@ -65,6 +79,56 @@ class ExpressiveControlsTest {
             .performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
         compose.runOnIdle { assertEquals(levels[1], effort.value) }
         compose.onNodeWithText(levels[1].shortTitle).assertIsSelected()
+    }
+
+    @Test
+    fun inlineQuestionUpgradeScrollsPastThinkingAndSubmitsChoices() {
+        val placeholder = Json.decodeFromString<ChatMessage>(
+            """{"isStreaming":true,"isThinkingActive":true,"toolCalls":[{"id":"t","name":"ask_question"}],
+                "timelineSegments":[{"kind":"thinking","text":"Thinking","isActive":true},
+                {"kind":"tool","tool":{"id":"t","name":"ask_question"}}]}"""
+        )
+        val event = Json.decodeFromString<StreamEventPayload>(
+            """{"type":"tool_call_start","toolId":"t","stepIndex":374,
+                "askQuestion":{"stepIndex":374,"trajectoryId":"traj","status":"waiting","questions":[
+                {"question":"Choose","options":[{"id":"x","text":"Single"}]},
+                {"question":"Choose several","isMultiSelect":true,
+                 "options":[{"id":"a","text":"Alpha"},{"id":"b","text":"Beta"}]}]}}"""
+        )
+        val current = mutableStateOf(placeholder)
+        var sent: QuestionSubmission? = null
+        compose.setContent {
+            AntigravityTheme(AppAppearanceMode.LIGHT, SurfaceMaterialPreference.STANDARD_M3, false) {
+                val list = rememberLazyListState()
+                val message = current.value
+                FollowWaitingQuestion(listOf(message), list)
+                LazyColumn(Modifier.height(300.dp), state = list) {
+                    item {
+                        DesktopTurnView(message, "test", true, false, { null }, { _, _ -> },
+                            onQuestion = { tool, answers, cancel ->
+                                sent = requireNotNull(tool.askQuestion).submission(answers, cancel)
+                            },
+                            onOpenArtifact = {}, onOpenFile = {}, onOpenTurnDiff = { _, _ -> },
+                            onOpenStepDiff = {}, onOpenMedia = { _, _ -> }, onOpenSubagent = { _, _ -> })
+                    }
+                    item { Spacer(Modifier.height(6.dp)) }
+                }
+            }
+        }
+        compose.runOnIdle {
+            val updated = AppState.applyStreamSnapshot(placeholder, event, 10)
+            // Simulate a lagging timeline while the tool snapshot is already available.
+            current.value = updated.copy(timelineSegments = placeholder.timelineSegments, isThinkingActive = true)
+        }
+        compose.onNodeWithText("提交回答").assertIsDisplayed().assertIsNotEnabled()
+        for (label in listOf("Single", "Alpha", "Beta", "提交回答")) {
+            compose.onNodeWithText(label).performScrollTo().performClick()
+        }
+        compose.runOnIdle {
+            assertEquals(374, sent?.stepIndex)
+            assertEquals("traj", sent?.trajectoryId)
+            assertEquals(listOf(listOf("x"), listOf("a", "b")), sent?.answers?.map { it.selectedOptionIds })
+        }
     }
 
     @Test

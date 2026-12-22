@@ -41,6 +41,23 @@ class QuestionTest {
     }
 
     @Test
+    fun missingStreamQuestionRecoversFromHistoryWithoutOverwritingDeltas() {
+        val history = Json.decodeFromString<ChatMessage>(
+            """{"toolCalls":[{"id":"t","askQuestion":$snapshot}]}"""
+        )
+        val recovered = requireNotNull(AppState.waitingQuestionEvent(listOf(history)))
+        val local = ChatMessage(id = "local", content = "live", isStreaming = true, isThinkingActive = true)
+        val updated = AppState.applyStreamSnapshot(local, recovered, 10)
+        assertEquals("local", updated.id)
+        assertEquals("live", updated.content)
+        assertFalse(updated.isThinkingActive)
+        assertEquals(ask, updated.timelineSegments.single().tool?.askQuestion)
+        assertSame(updated, AppState.applyStreamSnapshot(updated, event, 20))
+        assertSame(local, AppState.applyStreamSnapshot(local, event.copy(stepIndex = 42), 20))
+        assertNull(AppState.waitingQuestionEvent(listOf(history, ChatMessage(role = ChatRole.USER))))
+    }
+
+    @Test
     fun validateSingleMultipleOtherAndSkip() {
         val single = QuestionAnswer().toggle("x", false).toggle("y", false)
         assertEquals(listOf("y"), single.selectedOptionIds)

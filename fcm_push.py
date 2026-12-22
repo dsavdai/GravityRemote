@@ -268,10 +268,14 @@ class FcmPushManager:
             title = "会话"
         prefix = "💬 等待你的决策" if decision else "✅ 任务已完成"
         body = row.get("decisionSummary") if decision else self._preview(cid)
+        reply = "" if decision or not body or SENSITIVE.search(body) else " ".join(body.split())[:160]
         if not body or SENSITIVE.search(body) or (decision and body == "等待你的决策"):
             body = "请打开会话查看并确认选项。" if decision else "任务已执行完成，点按查看结果。"
-        return dict(type=kind, conversationId=cid, eventKey=key,
+        data = dict(type=kind, conversationId=cid, eventKey=key,
                     title=f"{prefix} · {title[:80]}", body=" ".join(body.split())[:80])
+        if not decision:
+            data.update(taskTitle=title[:80], replyPreview=reply)
+        return data
 
     def _worker(self):
         while True:

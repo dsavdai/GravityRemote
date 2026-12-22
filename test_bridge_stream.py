@@ -60,6 +60,25 @@ class StreamTests:
                         BRIDGE_DISABLE_TITLE_TRANSLATION="1"):
             cls.bridge = import_module(cls.package + ".antigravity_bridge")
 
+    def test_completion_preview(self):
+        b = self.bridge
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            b, "_safe_brain_subpath", return_value=b.Path(folder)
+        ), patch.object(b, "PREVIEW_CACHE", b.ConversationPreviewCache()):
+            path = b.Path(folder) / "transcript.jsonl"
+            path.write_text(json.dumps(dict(type="PLANNER_RESPONSE",
+                content="# **完成** [报告](url) `通过` " + "好" * 180)))
+            row = {"id": "chat"}
+            b.enrich_conversation_preview(row)
+            reply = row["state"]["lastReplyPreview"]
+            self.assertEqual(reply, "完成 报告 通过 " + "好" * 150 + "…")
+            data = b.PUSH._event("chat", "task_completed", "key", {"title": "检查"})
+            self.assertEqual(data["replyPreview"], reply)
+            self.assertEqual(data["taskTitle"], "检查")
+            with path.open("a") as log:
+                log.write("\n" + json.dumps(dict(type="USER_INPUT", content="next")))
+            self.assertIsNone(b._push_preview("chat"))
+
     def test_helium_catalog_routing_and_history(self):
         b = self.bridge
         with patch.object(b.threading.Thread, "start"), patch.object(b.StudioEngine, "_load_disk_caches"):

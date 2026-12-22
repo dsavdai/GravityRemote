@@ -27,25 +27,24 @@ internal data class IslandContent(
     val title: String,
     val body: String,
     val conversationId: String? = null,
-    val isCompleted: Boolean = false,
     val waiting: Boolean = false
 ) {
     companion object {
         val demo by lazy {
             from(listOf(IslandTask("1", "检查 Android 客户端的更新"), IslandTask("2", "整理项目测试报告"))).copy(conversationId = null)
         }
-        fun completed(task: IslandTask) = IslandContent(
-            "已完成", displayLine(task.title), "已完成 · 点按前往对话", task.id, isCompleted = true
-        )
-
         fun from(tasks: List<IslandTask>): IslandContent {
             require(tasks.isNotEmpty())
             val waiting = tasks.filter { it.waiting }
             val visible = waiting.ifEmpty { tasks }
             return IslandContent(
                 chip = if (waiting.isEmpty()) "处理中" else "待确认",
-                title = if (waiting.isEmpty()) "${tasks.size} 个任务正在运行" else "${waiting.size} 个任务等待确认",
-                body = visible.take(3).joinToString("\n") { displayLine(it.title) },
+                title = displayLine(visible.first().title),
+                body = when {
+                    waiting.isNotEmpty() -> "等待你的确认"
+                    tasks.size > 1 -> "Antigravity 正在工作 · 共 ${tasks.size} 个任务"
+                    else -> "Antigravity 正在工作"
+                },
                 conversationId = visible.first().id,
                 waiting = waiting.isNotEmpty()
             )

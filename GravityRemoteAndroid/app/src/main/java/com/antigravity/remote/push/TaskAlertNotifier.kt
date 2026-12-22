@@ -15,7 +15,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class TaskAlert(
-    val type: String, val conversationId: String, val eventKey: String, val title: String, val body: String
+    val type: String, val conversationId: String, val eventKey: String, val title: String, val body: String,
+    val replyPreview: String? = null
 )
 
 internal class TaskTransitions {
@@ -48,10 +49,9 @@ internal class TaskTransitions {
             }
             val type = if (decision) "task_decision" else "task_completed"
             val epoch = row.state.taskEventEpoch ?: row.state.updateTime ?: System.currentTimeMillis()
-            val prefix = if (decision) "💬 等待你的决策" else "✅ 任务已完成"
-            val body = if (decision) "请打开会话查看并确认选项。" else "任务已执行完成，点按查看结果。"
             val title = row.displayTitle.takeUnless { sensitive.containsMatchIn(it) }?.take(80) ?: "会话"
-            emit(TaskAlert(type, row.id, "${row.id}:$type:$epoch", "$prefix · $title", body))
+            emit(TaskAlert(type, row.id, "${row.id}:$type:$epoch", if (decision) "💬 等待你的决策 · $title" else title,
+                if (decision) "请打开会话查看并确认选项。" else "", row.state.lastReplyPreview))
         }
         seeded = true
     }
@@ -62,8 +62,7 @@ internal class TaskTransitions {
 internal class TaskAlertNotifier(
     private val context: Context,
     private val enabled: () -> Boolean,
-    private val viewing: () -> String?,
-    private val islandHandlesCompletion: (String) -> Boolean = { false }
+    private val viewing: () -> String?
 ) {
     companion object {
         const val OPEN = "OPEN_TASK_ALERT"
@@ -88,6 +87,9 @@ internal class TaskAlertNotifier(
                 }
                 return@synchronized true
             }
+            // Distinct completion epochs identify separate turns, even seconds apart.
+            val prefix = "${alert.conversationId}:task_completed:"
+            if (alert.eventKey.startsWith(prefix) && item.optString("key").startsWith(prefix)) continue
             if (counterpart == null && otherSource && item.optString("id") == alert.conversationId &&
                 item.optString("type") == alert.type && now - item.optLong("at") in 0L..90_000L &&
                 !item.optBoolean("paired")) {
@@ -106,8 +108,7 @@ internal class TaskAlertNotifier(
 
     fun post(alert: TaskAlert, remote: Boolean = false): Boolean {
         if (alert.type != "task_test" && (duplicate(alert, remote) || !enabled() ||
-                viewing() == alert.conversationId ||
-                (alert.type == "task_completed" && islandHandlesCompletion(alert.conversationId)))) return false
+                viewing() == alert.conversationId)) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!manager.areNotificationsEnabled()) return false
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "任务完成与决策通知",
@@ -119,19 +120,32 @@ internal class TaskAlertNotifier(
         })
         if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val intent = Intent(context, MainActivity::class.java).setAction(OPEN)
+            .addCategory(alert.conversationId)
             .putExtra(ID, alert.conversationId)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val open = PendingIntent.getActivity(context, alert.conversationId.hashCode(), intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification = Notification.Builder(context, CHANNEL)
+        val completed = alert.type == "task_completed"
+        fun builder(title: String, text: String) = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_live_island)
-            .setLargeIcon(android.graphics.drawable.Icon.createWithResource(context, R.drawable.antigravity_logo))
-            .setContentTitle(alert.title).setContentText(alert.body)
-            .setStyle(Notification.BigTextStyle().bigText(alert.body))
+            .setContentTitle(title).setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setAutoCancel(true).setOngoing(false).setContentIntent(open).build()
+            .setAutoCancel(true).setContentIntent(open)
+            .apply { if (completed) setGroup(alert.eventKey) }
+
         return try {
-            manager.notify(alert.eventKey, 1, notification)
+            if (completed) {
+                alert.replyPreview?.trim()?.takeIf { it.isNotEmpty() }?.let { reply ->
+                    val end = reply.offsetByCodePoints(0, minOf(160, reply.codePointCount(0, reply.length)))
+                    manager.notify(alert.eventKey, 2, builder("Antigravity", reply.substring(0, end)).build())
+                }
+                val status = builder("已完成：${alert.title}", "可供审阅")
+                    .addAction(Notification.Action.Builder(null, "前往对话", open).build())
+                manager.notify(alert.eventKey, 1, status.build())
+            } else {
+                manager.notify(alert.eventKey, 1, builder(alert.title, alert.body).build())
+            }
             true
         } catch (_: SecurityException) {
             false

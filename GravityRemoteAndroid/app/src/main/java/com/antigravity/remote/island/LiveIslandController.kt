@@ -14,8 +14,6 @@ import androidx.compose.runtime.snapshotFlow
 import com.antigravity.remote.push.TaskAlertNotifier
 import com.antigravity.remote.state.AppState
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -40,14 +38,8 @@ internal class LiveIslandController(
     var paused by mutableStateOf(false)
         private set
     val content = MutableStateFlow<IslandContent?>(null)
-    private var finishJob: Job? = null
     private var hostId: String? = null
     private var dismissed = emptySet<String>()
-
-    private var running = emptyMap<String, IslandTask>()
-    private var completedIds = emptySet<String>()
-
-    fun handlesCompletion(id: String): Boolean = id in running || id in completedIds
 
     internal data class Input(
         val host: String?, val tasks: List<IslandTask>, val enabled: Boolean,
@@ -78,7 +70,7 @@ internal class LiveIslandController(
 
     fun checkPostedNotification() {
         if (Build.VERSION.SDK_INT < 36) return
-        val activeId = content.value?.let { LiveIslandService.notificationId(it) }
+        val activeId = LiveIslandService.NOTIFICATION_ID
         postedAsPromoted = runCatching {
             manager.activeNotifications.firstOrNull { it.id == activeId }
                 ?.notification?.let { it.flags and Notification.FLAG_PROMOTED_ONGOING != 0 }
@@ -95,38 +87,12 @@ internal class LiveIslandController(
         paused = dismissed.isNotEmpty() && input.tasks.all { it.id in dismissed }
         when {
             !input.enabled -> testing = false
-            input.test -> {
-                running = emptyMap()
-                clearCompletion()
-                publish(IslandContent.demo, input.foreground)
+            input.test -> publish(IslandContent.demo, input.foreground)
+            paused || input.tasks.isEmpty() -> stop()
+            else -> {
+                dismissed = emptySet()
+                publish(IslandContent.from(input.tasks), input.foreground)
             }
-            paused -> stop()
-            else -> updateTasks(input)
-        }
-    }
-
-    private fun updateTasks(input: Input) {
-        val activeIds = input.tasks.mapTo(mutableSetOf()) { it.id }
-        val finished = running.values.filter { task ->
-            task.id !in activeIds && state.conversations.none { it.id == task.id && it.isArchived }
-        }
-        // A decision pauses an already running task without completing it.
-        running = input.tasks.filter { !it.waiting || it.id in running }.associateBy { it.id }
-        if (input.tasks.isNotEmpty()) {
-            dismissed = emptySet()
-            publish(IslandContent.from(input.tasks), input.foreground)
-        } else if (finished.isEmpty() && content.value != null && content.value?.isCompleted != true) {
-            stop()
-        }
-        if (finished.isEmpty()) return
-
-        // Keep polling while other tasks run. Suppress duplicate alerts for the entire batch.
-        if (input.tasks.isEmpty()) publish(IslandContent.completed(finished.first()), input.foreground)
-        finishJob?.cancel()
-        completedIds = finished.mapTo(mutableSetOf()) { it.id }
-        finishJob = scope.launch {
-            delay(LiveIslandNotificationBuilder.COMPLETION_TIMEOUT)
-            if (content.value?.isCompleted == true) stop() else clearCompletion()
         }
     }
 
@@ -152,7 +118,6 @@ internal class LiveIslandController(
     }
 
     private fun publish(next: IslandContent, foreground: Boolean) {
-        if (content.value?.isCompleted == true) clearCompletion()
         val start = content.value == null
         // Android restricts new foreground services while the activity is in the background.
         if (start && !foreground) return
@@ -167,20 +132,7 @@ internal class LiveIslandController(
         }
     }
 
-    fun dismissCompletion(id: String?) {
-        val current = content.value ?: return
-        if (current.isCompleted && current.conversationId == id) stop()
-    }
-
-    private fun clearCompletion() {
-        finishJob?.cancel()
-        finishJob = null
-        completedIds = emptySet()
-    }
-
     private fun stop() {
-        running = emptyMap()
-        clearCompletion()
         postedAsPromoted = null
         content.value = null
     }

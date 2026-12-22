@@ -20,10 +20,6 @@ import kotlinx.coroutines.launch
 class LiveIslandService : Service() {
     internal companion object {
         const val NOTIFICATION_ID = 4201
-        const val COMPLETED_NOTIFICATION_ID = 4203
-
-        fun notificationId(content: IslandContent) =
-            if (content.isCompleted) COMPLETED_NOTIFICATION_ID else NOTIFICATION_ID
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -66,7 +62,7 @@ class LiveIslandService : Service() {
             scope.launch {
                 // Updating one source must not cancel the other half of the same refresh.
                 val pollingNeeded = island.content.map {
-                    it != null && it != IslandContent.demo && !it.isCompleted
+                    it != null && it != IslandContent.demo
                 }.distinctUntilChanged()
                 pollingNeeded.collectLatest { polling ->
                     if (!polling) return@collectLatest
@@ -94,15 +90,13 @@ class LiveIslandService : Service() {
 
     internal fun postForeground(content: IslandContent): android.app.Notification {
         val notification = builder.build(content)
-        startForeground(notificationId(content), notification)
-        manager.cancel(if (content.isCompleted) NOTIFICATION_ID else COMPLETED_NOTIFICATION_ID)
+        startForeground(NOTIFICATION_ID, notification)
         return notification
     }
 
     internal fun close() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         manager.cancel(NOTIFICATION_ID)
-        manager.cancel(COMPLETED_NOTIFICATION_ID)
         stopSelf()
     }
 

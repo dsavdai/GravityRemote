@@ -92,8 +92,9 @@ class GravityFirebaseMessagingService : FirebaseMessagingService() {
         if (type != "task_test" && id.isBlank()) return
         runBlocking(Dispatchers.Main.immediate) {
             val state = (application as AntigravityRemoteApplication).appState
-            state.taskAlerts.post(TaskAlert(type, id, key, data["title"].orEmpty(), data["body"].orEmpty()),
-                remote = true)
+            val title = data["taskTitle"] ?: data["title"].orEmpty().removePrefix("✅ 任务已完成 · ")
+            state.taskAlerts.post(TaskAlert(type, id, key, title, data["body"].orEmpty(),
+                data["replyPreview"]), remote = true)
         }
     }
 }

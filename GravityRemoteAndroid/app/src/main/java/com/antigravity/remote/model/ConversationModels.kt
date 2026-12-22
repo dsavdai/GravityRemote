@@ -186,6 +186,7 @@ data class ConversationState(
     val runState: ConversationRunState? = null,
     val updateTime: String? = null,
     val taskEventEpoch: String? = null,
+    val lastReplyPreview: String? = null,
     val activityMode: String? = null,
     val hasUnread: Boolean? = null,
     val needsDecision: Boolean? = null,

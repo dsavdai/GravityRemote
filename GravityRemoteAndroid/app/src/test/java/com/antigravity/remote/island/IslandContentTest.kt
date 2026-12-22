@@ -11,19 +11,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class IslandContentTest {
-    @Test fun countsAllButOnlyShowsThreeLines() {
+    @Test fun showsPrimaryTaskAndTotal() {
         val tasks = (1..4).map { IslandTask(it.toString(), "任务\n$it") }
         val content = IslandContent.from(tasks)
-        assertEquals("4 个任务正在运行", content.title)
+        assertEquals("任务 1", content.title)
         assertEquals("处理中", content.chip)
-        assertEquals("任务 1\n任务 2\n任务 3", content.body)
+        assertEquals("Antigravity 正在工作 · 共 4 个任务", content.body)
         assertEquals("1", content.conversationId)
         assertEquals("1", IslandContent.from(tasks.take(1)).conversationId)
-        val done = IslandContent.completed(tasks.first())
-        assertEquals("已完成", done.chip)
-        assertTrue(done.isCompleted)
-        assertEquals("1", done.conversationId)
-        assertEquals("任务 1", done.title)
     }
 
     @Test fun decisionTakesPriorityAcrossSourcesAndSkipsUnreadAndArchived() {
@@ -36,22 +31,16 @@ class IslandContentTest {
         val tasks = islandTasks(listOf(run, archive), studio)
         assertEquals(listOf(IslandTask("a", "审核", true)), tasks)
         val content = IslandContent.from(tasks + IslandTask("d", "运行中"))
-        assertFalse(content.isCompleted)
-        val completed = IslandContent.completed(tasks.single())
-        assertTrue(completed.isCompleted)
-        assertFalse(completed.waiting)
-        assertEquals("已完成", completed.chip)
-        assertEquals("a", completed.conversationId)
         assertEquals("待确认", content.chip)
-        assertEquals("1 个任务等待确认", content.title)
-        assertEquals("审核", content.body)
+        assertEquals("审核", content.title)
+        assertEquals("等待你的确认", content.body)
         assertEquals("a", content.conversationId)
     }
 
     @Test fun demoAndTitlePrivacy() {
-        assertEquals("2 个任务正在运行", IslandContent.demo.title)
-        assertEquals(2, IslandContent.demo.body.lines().size)
+        assertEquals("检查 Android 客户端的更新", IslandContent.demo.title)
+        assertEquals("Antigravity 正在工作 · 共 2 个任务", IslandContent.demo.body)
         assertNull(IslandContent.demo.conversationId)
-        assertEquals("私密会话", IslandContent.from(listOf(IslandTask("x", "gravityremote://pair"))).body)
+        assertEquals("私密会话", IslandContent.from(listOf(IslandTask("x", "gravityremote://pair"))).title)
     }
 }

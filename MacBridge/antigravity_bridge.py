@@ -45,7 +45,7 @@ from typing import Any
 # Both launch scripts execute this file directly, outside a Python package.
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from fcm_push import FcmPushManager
+from fcm_push import FcmPushManager, SENSITIVE
 
 HOST = os.environ.get("BRIDGE_HOST", "0.0.0.0")
 PORT = int(os.environ.get("BRIDGE_PORT", "8765"))
@@ -5687,7 +5687,7 @@ def _extract_latest_preview_from_lines(lines: list[str], assistant_only: bool = 
             content = (obj.get("content") or "").strip()
             if not content:
                 continue
-            cleaned = clean_preview_text(content)
+            cleaned = clean_preview_text(content, max_len=160 if assistant_only else 120)
             if cleaned:
                 return cleaned
         elif step_type == "USER_INPUT":
@@ -5713,29 +5713,29 @@ class ConversationPreviewCache:
     def __init__(self, max_entries: int = 256) -> None:
         self._lock = threading.Lock()
         self._max_entries = max_entries
-        self._cache: dict[str, tuple[tuple[int, int, str], str]] = {}
+        self._cache: dict[str, tuple[tuple[int, int, str], tuple[str | None, str | None]]] = {}
 
-    def get_latest_preview(self, conv_id: str) -> str | None:
+    def get_previews(self, conv_id: str) -> tuple[str | None, str | None]:
         if not conv_id:
-            return None
+            return None, None
         logs_dir = _safe_brain_subpath(conv_id, ".system_generated", "logs")
         if logs_dir is None:
-            return None
+            return None, None
         compact_path = logs_dir / "transcript.jsonl"
         full_path = logs_dir / "transcript_full.jsonl"
         path = compact_path if compact_path.exists() else full_path
         if not path.exists():
-            return None
+            return None, None
         try:
             st = path.stat()
             sig = (int(st.st_mtime_ns), int(st.st_size), path.name)
         except OSError:
-            return None
+            return None, None
 
         with self._lock:
             cached = self._cache.get(conv_id)
             if cached is not None and cached[0] == sig:
-                return cached[1] or None
+                return cached[1]
 
         preview: str | None = None
         try:
@@ -5747,15 +5747,16 @@ class ConversationPreviewCache:
             if preview is None and st.st_size > 1024 * 1024:
                 lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
                 preview = _extract_latest_preview_from_lines(lines)
+            reply = _extract_latest_preview_from_lines(lines, assistant_only=True)
         except Exception:
-            preview = None
+            return None, None
 
         with self._lock:
-            self._cache[conv_id] = (sig, preview or "")
+            self._cache[conv_id] = (sig, (preview, reply))
             if len(self._cache) > self._max_entries:
                 oldest = next(iter(self._cache))
                 self._cache.pop(oldest, None)
-        return preview
+        return preview, reply
 
 
 PREVIEW_CACHE = ConversationPreviewCache()
@@ -5803,7 +5804,8 @@ def enrich_conversation_preview(conv: dict[str, Any]) -> None:
         if translated_title and translated_title != orig_title:
             ann["title"] = translated_title
 
-    latest = PREVIEW_CACHE.get_latest_preview(cid) if cid else None
+    latest, reply = PREVIEW_CACHE.get_previews(cid)
+    state["lastReplyPreview"] = reply if reply and not SENSITIVE.search(reply) else ""
     if latest:
         state["summary"] = latest
     elif orig_summary:
@@ -5868,15 +5870,7 @@ def enrich_conversation_list_bytes(resp_bytes: bytes) -> bytes:
 
 
 def _push_preview(cid: str) -> str | None:
-    folder = _safe_brain_subpath(cid, ".system_generated", "logs")
-    if folder:
-        for name in ("transcript.jsonl", "transcript_full.jsonl"):
-            try:
-                lines = _read_tail_lines(folder / name, 256 * 1024)
-                return _extract_latest_preview_from_lines(lines, assistant_only=True)
-            except OSError:
-                continue
-    return None
+    return PREVIEW_CACHE.get_previews(cid)[1]
 
 
 STORE = LocalStore()

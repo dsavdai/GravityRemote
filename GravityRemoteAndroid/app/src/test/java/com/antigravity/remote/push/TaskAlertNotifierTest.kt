@@ -20,37 +20,38 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class TaskAlertNotifierTest {
     @Test
-    fun completedBatchStaysSilentForLocalAndDelayedRemoteEvents() = kotlinx.coroutines.test.runTest {
+    fun completionPostsGroupedPairOnceEvenWithIsland() = kotlinx.coroutines.test.runTest {
         val context = RuntimeEnvironment.getApplication()
         val manager = context.getSystemService(NotificationManager::class.java)!!
         shadowOf(manager).setNotificationsEnabled(true)
         val island = LiveIslandController(context, AppState(context), this)
-        val notifier = TaskAlertNotifier(context, { true }, { null }, island::handlesCompletion)
+        val notifier = TaskAlertNotifier(context, { true }, { null })
         val tasks = listOf(IslandTask("chat-a", "A"), IslandTask("chat-b", "B"))
         val active = LiveIslandController.Input("host", tasks, true, true, false)
         island.update(active)
         island.update(active.copy(tasks = emptyList()))
-        assertFalse(notifier.post(event))
-        assertFalse(notifier.post(event.copy(conversationId = "chat-b", eventKey = "second")))
-        island.dismissCompletion("chat-a")
-        assertFalse(notifier.post(event.copy(eventKey = "remote"), remote = true))
-        assertTrue(manager.activeNotifications.isEmpty())
+        assertNull(island.content.value)
+        val done = event.copy(eventKey = "chat-a:task_completed:42", replyPreview = "检查通过")
+        assertTrue(notifier.post(done))
+        assertFalse(notifier.post(done, remote = true))
+        val pair = manager.activeNotifications.map { it.notification }
+        assertEquals(2, pair.size)
+        assertEquals(setOf(done.eventKey), pair.map { it.group }.toSet())
+        pair.forEach {
+            assertEquals("task_alerts", it.channelId)
+            assertTrue(it.flags and Notification.FLAG_AUTO_CANCEL != 0)
+            assertEquals("chat-a", shadowOf(it.contentIntent).savedIntent.getStringExtra(TaskAlertNotifier.ID))
+        }
+        val reply = pair.single { it.extras.getString(Notification.EXTRA_TITLE) == "Antigravity" }
+        assertEquals("检查通过", reply.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+        val status = pair.single { it.extras.getString(Notification.EXTRA_TITLE) == "已完成：检查" }
+        assertEquals("可供审阅", status.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("前往对话", status.actions.single().title.toString())
+        assertEquals(status.contentIntent, status.actions.single().actionIntent)
+        assertTrue(notifier.post(done.copy(eventKey = "chat-a:task_completed:43"), remote = true))
     }
 
-    private val event = TaskAlert("task_completed", "chat-a", "local", "完成", "查看结果")
-
-    @Test
-    fun islandOwnsOnlyTrackedCompletionsAndDeduplicatesDelayedPush() {
-        val context = RuntimeEnvironment.getApplication()
-        shadowOf(context.getSystemService(NotificationManager::class.java)!!).setNotificationsEnabled(true)
-        var tracked = true
-        val notifier = TaskAlertNotifier(context, { true }, { null }) { tracked && it == "chat-a" }
-        assertFalse(notifier.post(event))
-        assertTrue(notifier.post(event.copy(type = "task_decision", eventKey = "decision")))
-        assertTrue(notifier.post(event.copy(conversationId = "b", eventKey = "other")))
-        tracked = false
-        assertFalse(notifier.post(event.copy(eventKey = "delayed"), remote = true))
-    }
+    private val event = TaskAlert("task_completed", "chat-a", "local", "检查", "")
 
     @Test
     fun persistentAlertDeduplicatesRemoteAndOpensConversation() {

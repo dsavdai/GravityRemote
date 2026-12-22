@@ -27,7 +27,6 @@ class MainActivity : ComponentActivity() {
     private fun openNotification(intent: Intent) {
         val id = when (intent.action) {
             LiveIslandNotificationBuilder.OPEN -> intent.getStringExtra(TaskAlertNotifier.ID)
-                ?.also { appState.island.dismissCompletion(it) }
             TaskAlertNotifier.OPEN -> intent.getStringExtra(TaskAlertNotifier.ID)
                 ?.takeIf { it.isNotBlank() } ?: return
             else -> return

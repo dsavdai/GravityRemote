@@ -117,7 +117,7 @@ class AppState(private val context: Context) {
         get() = islandTasks(conversations, studioOverview.takeIf { liveStudioAvailable })
     var viewingConversationId by mutableStateOf<String?>(null)
     internal val taskAlerts = TaskAlertNotifier(context, { preferences.taskAlertsEnabled },
-        { viewingConversationId.takeIf { isSceneActive } }, island::handlesCompletion)
+        { viewingConversationId.takeIf { isSceneActive } })
     private val transitions = TaskTransitions()
     private val pushLock = Mutex()
     private var pushToken by mutableStateOf<String?>(null)

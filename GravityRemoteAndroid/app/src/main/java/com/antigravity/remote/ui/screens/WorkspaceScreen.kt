@@ -864,7 +864,7 @@ private fun StudioOverviewSection(
             QuotaQuickStrip(
                 groups = overview.quotaGroups,
                 refreshing = appState.isRefreshingQuotas,
-                onRefresh = { quotaScope.launch { appState.refreshStudioQuotasManually() } },
+                onRefresh = { quotaScope.launch { appState.refreshStudioQuotasManually(forceCooldownBypass = true) } },
                 showPaceBadges = appState.preferences.showQuotaPaceBadges,
                 onTap = { appState.selectStudioTab(StudioTab.QUOTAS) }
             )

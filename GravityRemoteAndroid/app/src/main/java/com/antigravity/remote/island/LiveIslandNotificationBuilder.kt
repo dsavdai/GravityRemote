@@ -9,6 +9,8 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import androidx.core.app.NotificationCompat
+import com.antigravity.remote.push.TaskAlertNotifier
 import com.antigravity.remote.MainActivity
 import com.antigravity.remote.R
 
@@ -51,13 +53,11 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
     private fun buildTemplate(content: IslandContent, progress: Boolean): Notification {
         val open = PendingIntent.getActivity(context, content.conversationId.hashCode(),
             Intent(context, MainActivity::class.java).setAction(OPEN)
-                .putExtra(com.antigravity.remote.push.TaskAlertNotifier.ID, content.conversationId)
+                .putExtra(TaskAlertNotifier.ID, content.conversationId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), FLAGS)
-        val stop = PendingIntent.getService(context, 1,
-            Intent(context, LiveIslandService::class.java).setAction(DISCONNECT), FLAGS)
-        val builder = Notification.Builder(context, if (content.isCompleted) COMPLETION_CHANNEL else CHANNEL)
+        val channel = if (content.isCompleted) COMPLETION_CHANNEL else CHANNEL
+        val base = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_live_island)
-            .setLargeIcon(Icon.createWithResource(context, R.drawable.antigravity_logo))
             .setContentTitle(content.title)
             .setContentText(content.body)
             .setContentIntent(open)
@@ -66,15 +66,19 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
             .setShowWhen(false)
             .setOngoing(true)
         if (content.conversationId != null) {
-            builder.addAction(Notification.Action.Builder(
-                Icon.createWithResource(context, R.drawable.ic_live_island),
+            base.addAction(NotificationCompat.Action.Builder(
+                R.drawable.ic_live_island,
                 if (content.waiting) "去确认" else "前往对话", open
             ).build())
         }
-        if (!content.isCompleted) builder.addAction(Notification.Action.Builder(
-                Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel),
-                "断开连接", stop
-            ).build())
+        if (!content.isCompleted) {
+            val stop = PendingIntent.getService(context, 1,
+                Intent(context, LiveIslandService::class.java).setAction(DISCONNECT), FLAGS)
+            base.addAction(android.R.drawable.ic_menu_close_clear_cancel, "断开连接", stop)
+        }
+        // Keep the native template for Android 16 ProgressStyle and short critical text.
+        val builder = Notification.Builder.recoverBuilder(context, base.build())
+            .setLargeIcon(Icon.createWithResource(context, R.drawable.antigravity_logo))
         if (Build.VERSION.SDK_INT >= 31) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }

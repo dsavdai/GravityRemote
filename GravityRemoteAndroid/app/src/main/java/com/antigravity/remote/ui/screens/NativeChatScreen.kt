@@ -133,7 +133,8 @@ fun NativeChatScreen(
     conversationId: String,
     onBack: () -> Unit,
     onOpenProject: ((String) -> Unit)? = null,
-    onNewConversation: ((String?) -> Unit)? = null
+    onNewConversation: ((String?) -> Unit)? = null,
+    isForeground: Boolean = true
 ) {
     val tokens = LocalSurfaceTokens.current
     val scope = rememberCoroutineScope()
@@ -223,7 +224,7 @@ fun NativeChatScreen(
         selectedEffort = det.model.clampedEffort(det.effort, det.orchestratorPlanner)
     }
 
-    DisposableEffect(conversationId) {
+    if (isForeground) DisposableEffect(conversationId) {
         appState.activeConversationId = conversationId
         appState.viewingConversationId = conversationId
         onDispose {
@@ -233,7 +234,8 @@ fun NativeChatScreen(
         }
     }
 
-    LaunchedEffect(conversationId) {
+    LaunchedEffect(conversationId, isForeground) {
+        if (!isForeground) return@LaunchedEffect
         hasUserOverriddenModel = false
         detectedModel?.let { applyDetected(it) }
         appState.markConversationViewed(conversationId)
@@ -246,7 +248,7 @@ fun NativeChatScreen(
     }
 
     LaunchedEffect(visibleMessages.size, liveConversation.updatedEpochMs) {
-        if (hasCompletedInitialLoad && appState.isSceneActive && liveConversation.hasUnread) {
+        if (isForeground && hasCompletedInitialLoad && appState.isSceneActive && liveConversation.hasUnread) {
             appState.markConversationViewed(conversationId)
         }
     }

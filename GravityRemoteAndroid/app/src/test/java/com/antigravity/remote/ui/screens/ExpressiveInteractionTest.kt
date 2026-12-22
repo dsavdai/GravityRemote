@@ -36,6 +36,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -82,18 +83,19 @@ class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun roundEightVersion() {
-        assertEquals(6, BuildConfig.VERSION_CODE)
-        assertEquals("1.2.2", BuildConfig.VERSION_NAME)
+    fun roundNineVersion() {
+        assertEquals(7, BuildConfig.VERSION_CODE)
+        assertEquals("1.2.3", BuildConfig.VERSION_NAME)
     }
 
     @Test
-    fun navHostRevealsRunningPageDuringBackThenCancelsOrPopsChat() {
+    fun conversationsStayComposedWhileChatTracksCancelsAndCommitsBack() {
         lateinit var dispatcher: OnBackPressedDispatcher
         compose.setContent {
             val context = LocalContext.current
             val state = remember {
                 AppState(context.applicationContext).apply {
+                    selectedTab = com.antigravity.remote.state.MainTab.CONVERSATIONS
                     // Seed the offline repository without pairing a bridge.
                     val field = AppState::class.java.getDeclaredField("conversations\$delegate")
                     field.isAccessible = true
@@ -106,23 +108,30 @@ class ExpressiveInteractionTest {
             }
             dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             AntigravityTheme(AppAppearanceMode.LIGHT, dynamicColor = false) {
-                RootAppScreen(state, openIsland = true) {}
+                RootAppScreen(state, openIsland = false) {}
             }
         }
         compose.onAllNodesWithText("Motion test")[0].performClick()
         compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
-        compose.onNodeWithText("动态与提醒").assertDoesNotExist()
-        compose.runOnIdle {
-            dispatcher.dispatchOnBackStarted(BackEventCompat(360f, 40f, 0f, BackEventCompat.EDGE_RIGHT))
-            dispatcher.dispatchOnBackProgressed(BackEventCompat(210f, 70f, 0.7f, BackEventCompat.EDGE_RIGHT))
+        fun pageHeight() = compose.onNodeWithTag("foregroundPage").fetchSemanticsNode().boundsInRoot.height
+        val height = pageHeight()
+        fun drag() {
+            compose.runOnIdle {
+                dispatcher.dispatchOnBackStarted(BackEventCompat(360f, 40f, 0f, BackEventCompat.EDGE_RIGHT))
+                dispatcher.dispatchOnBackProgressed(BackEventCompat(210f, 40f, 0.5f, BackEventCompat.EDGE_RIGHT))
+            }
         }
-        // A route-level handler would leave the previous destination uncomposed.
-        compose.onNodeWithText("动态与提醒").assertExists()
+        compose.onNodeWithContentDescription("搜索会话").assertExists()
+        drag()
+        compose.onNodeWithContentDescription("搜索会话").assertExists()
+        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
+        assertEquals(height * 0.94f, pageHeight(), 2f)
         compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
-        compose.onNodeWithText("动态与提醒").assertDoesNotExist()
+        assertEquals(height, pageHeight(), 2f)
+        drag()
         compose.runOnIdle { dispatcher.onBackPressed() }
-        compose.onNodeWithText("动态与提醒").assertIsDisplayed()
+        compose.onNodeWithContentDescription("搜索会话").assertIsDisplayed()
         compose.onNodeWithContentDescription("打开指令菜单").assertDoesNotExist()
         compose.onAllNodesWithText("Motion test")[0].assertIsDisplayed()
     }

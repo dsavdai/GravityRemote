@@ -54,20 +54,22 @@ private fun rememberBackMotion(enabled: Boolean, onBack: () -> Unit): BackMotion
     val motion = remember(enabled) { BackMotion() }
     val scope = rememberCoroutineScope()
     val commit by rememberUpdatedState(onBack)
-    PredictiveBackHandler(enabled = enabled) { events ->
-        try {
-            events.collect { event ->
-                motion.direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
-                motion.progress.snapTo(event.progress.coerceIn(0f, 1f))
+    if (enabled) {
+        PredictiveBackHandler(enabled = true) { events ->
+            try {
+                events.collect { event ->
+                    motion.direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                    motion.progress.snapTo(event.progress.coerceIn(0f, 1f))
+                }
+            } catch (cancel: CancellationException) {
+                // The gesture coroutine is cancelled. The composable still owns the return animation.
+                scope.launch { motion.progress.animateTo(0f, tween(180)) }
+                throw cancel
             }
-        } catch (cancel: CancellationException) {
-            // The gesture coroutine is cancelled. The composable still owns the return animation.
-            scope.launch { motion.progress.animateTo(0f, tween(180)) }
-            throw cancel
+            commit()
+            // A folder or subagent may have popped while the same dialog remains mounted.
+            motion.progress.snapTo(0f)
         }
-        commit()
-        // A folder or subagent may have popped while the same dialog remains mounted.
-        motion.progress.snapTo(0f)
     }
     return motion
 }

@@ -148,9 +148,11 @@ fun MorphingComposerBar(
     var showModelSheet by remember { mutableStateOf(false) }
     var showContextSheet by remember { mutableStateOf(false) }
     var showAttachMenu by remember { mutableStateOf(false) }
-    PredictiveBackHandler(enabled = showAttachMenu) { events ->
-        events.collect { }
-        showAttachMenu = false
+    if (showAttachMenu) {
+        PredictiveBackHandler(enabled = true) { events ->
+            events.collect { }
+            showAttachMenu = false
+        }
     }
     val density = LocalDensity.current
     var isImportingAttachments by remember { mutableStateOf(false) }

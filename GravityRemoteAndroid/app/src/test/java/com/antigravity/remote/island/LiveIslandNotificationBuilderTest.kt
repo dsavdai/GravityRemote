@@ -17,8 +17,8 @@ class LiveIslandNotificationBuilderTest {
     fun appIdentityAndVersionMatchRelease() {
         val context = RuntimeEnvironment.getApplication()
         assertEquals("Remote", context.getString(R.string.app_name))
-        assertEquals(7, BuildConfig.VERSION_CODE)
-        assertEquals("1.2.3", BuildConfig.VERSION_NAME)
+        assertEquals(8, BuildConfig.VERSION_CODE)
+        assertEquals("1.2.4", BuildConfig.VERSION_NAME)
     }
 
     // The platform exposes custom RemoteViews only through these legacy fields.

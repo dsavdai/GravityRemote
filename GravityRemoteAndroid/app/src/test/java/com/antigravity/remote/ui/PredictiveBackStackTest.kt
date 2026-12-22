@@ -32,6 +32,18 @@ class PredictiveBackStackTest {
     }
 
     @Test
+    fun partialDragAndFinishRevealBothLayersTogether() {
+        val drag = backFrame(0.5f, true)
+        assertEquals(0.94f, drag.scale, 0.0001f)
+        assertEquals(0.97f, drag.underScale, 0.0001f)
+        assertEquals(0.14f, drag.scrim, 0.0001f)
+        val finish = backFrame(0.5f, true, 0.5f)
+        assertEquals(0.5f, finish.alpha, 0.0001f)
+        assertEquals(0.985f, finish.underScale, 0.0001f)
+        assertEquals(0.07f, finish.scrim, 0.0001f)
+    }
+
+    @Test
     fun createdChatReplacesFormAndMainCannotPop() {
         val stack = PageStack()
         val main = stack.top

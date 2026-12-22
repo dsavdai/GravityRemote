@@ -85,9 +85,9 @@ class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun roundNineVersion() {
-        assertEquals(7, BuildConfig.VERSION_CODE)
-        assertEquals("1.2.3", BuildConfig.VERSION_NAME)
+    fun roundTenVersion() {
+        assertEquals(8, BuildConfig.VERSION_CODE)
+        assertEquals("1.2.4", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -120,6 +120,7 @@ class ExpressiveInteractionTest {
         compose.onAllNodesWithText("Motion test")[0].performClick()
         compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
         fun pageHeight() = compose.onNodeWithTag("foregroundPage").fetchSemanticsNode().boundsInRoot.height
+        fun underHeight() = compose.onNodeWithTag("underlayPage").fetchSemanticsNode().boundsInRoot.height
         val height = pageHeight()
         fun drag() {
             compose.runOnIdle {
@@ -128,10 +129,18 @@ class ExpressiveInteractionTest {
             }
         }
         compose.onNodeWithContentDescription("搜索会话").assertExists()
+        compose.onNodeWithContentDescription("打开指令菜单").performClick()
+        compose.onNodeWithContentDescription("关闭指令菜单").assertExists()
+        drag()
+        assertEquals(height, pageHeight(), 2f)
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
+
         drag()
         compose.onNodeWithContentDescription("搜索会话").assertExists()
         compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
         assertEquals(height * 0.94f, pageHeight(), 2f)
+        assertEquals(height * 0.97f, underHeight(), 2f)
         compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
         assertEquals(height, pageHeight(), 2f)
@@ -140,6 +149,8 @@ class ExpressiveInteractionTest {
         compose.onNodeWithContentDescription("搜索会话").assertIsDisplayed()
         compose.onNodeWithContentDescription("打开指令菜单").assertDoesNotExist()
         compose.onAllNodesWithText("Motion test")[0].assertIsDisplayed()
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.runOnIdle { assertTrue(!dispatcher.hasEnabledCallbacks()) }
     }
 
     @Test

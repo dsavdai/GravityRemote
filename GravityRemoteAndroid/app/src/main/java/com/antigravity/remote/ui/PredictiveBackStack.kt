@@ -1,9 +1,6 @@
 package com.antigravity.remote.ui
 
 import androidx.activity.BackEventCompat
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -96,21 +93,18 @@ private class PageMotion(entering: Boolean) {
     var rightEdge by mutableStateOf(false)
     var deltaY by mutableFloatStateOf(0f)
     var exit by mutableStateOf<Exit?>(null)
-    val predictive get() = progress.value > 0f || exit == Exit.Gesture
-    val frame get() = backFrame(progress.value, rightEdge, finish.value)
     val slide get() = enter.value.coerceIn(0f, 1f)
 
-    fun layer(front: Boolean) = Modifier.graphicsLayer {
-        if (predictive) {
-            val f = frame
+    fun layer(front: Boolean, f: BackFrame?, p: Float, finish: Float) = Modifier.graphicsLayer {
+        if (f != null) {
             scaleX = if (front) f.scale else f.underScale
             scaleY = scaleX
             if (front) {
                 translationX = size.width * f.xFraction
                 val limit = 20.dp.toPx()
-                translationY = deltaY.coerceIn(-limit, limit) * progress.value * f.alpha
+                translationY = deltaY.coerceIn(-limit, limit) * p * f.alpha
                 shape = RoundedCornerShape(f.radiusDp.dp)
-                clip = progress.value > 0.001f || finish.value > 0.001f
+                clip = p > 0.001f || finish > 0.001f
                 shadowElevation = f.elevationDp.dp.toPx()
                 alpha = f.alpha
             }
@@ -136,14 +130,6 @@ internal fun PredictiveBackStack(
     val motion = remember(top) { PageMotion(stack.entering == top.entryId) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    val owner = checkNotNull(LocalOnBackPressedDispatcherOwner.current)
-    // A covered page may still have a search field or a menu with its own callback.
-    val inactive = remember(owner) {
-        object : OnBackPressedDispatcherOwner {
-            override val lifecycle get() = owner.lifecycle
-            override val onBackPressedDispatcher = OnBackPressedDispatcher()
-        }
-    }
     DisposableEffect(entries) {
         onDispose {
             entries.filterNot { it in stack.entries }.forEach { holder.removeState(it.entryId) }
@@ -162,50 +148,56 @@ internal fun PredictiveBackStack(
         if (stack.top == top) stack.pop()
     }
 
-    // Register before all page callbacks so the innermost active overlay gets first refusal.
-    PredictiveBackHandler(enabled = entries.size > 1 && motion.exit == null) { events ->
-        var startY: Float? = null
-        try {
-            events.collect { event ->
-                if (startY == null) startY = event.touchY
-                motion.deltaY = event.touchY - checkNotNull(startY)
-                motion.rightEdge = event.swipeEdge == BackEventCompat.EDGE_RIGHT
-                motion.progress.snapTo(event.progress.coerceIn(0f, 1f))
-            }
-        } catch (cancel: CancellationException) {
-            scope.launch {
-                motion.progress.animateTo(0f, spring(
-                    stiffness = Spring.StiffnessMediumLow,
-                    dampingRatio = Spring.DampingRatioNoBouncy
-                ))
-            }
-            throw cancel
-        }
-        if (motion.exit == null) motion.exit = Exit.Gesture
-    }
+    val p = motion.progress.value
+    val finish = motion.finish.value
+    val frame = if (p > 0f || motion.exit == Exit.Gesture) {
+        backFrame(p, motion.rightEdge, finish)
+    } else null
 
     entries.takeLast(2).forEach { entry ->
         key(entry.entryId) {
             val front = entry == top
             val isolation = if (front) Modifier.testTag("foregroundPage") else Modifier
+                .testTag("underlayPage")
                 .semantics { hideFromAccessibility() }
                 .focusProperties { onEnter = { cancelFocusChange() } }
                 .focusGroup()
                 .drawWithContent {
                     drawContent()
-                    drawRect(Color.Black, alpha = if (motion.predictive) motion.frame.scrim else 0.16f * motion.slide)
+                    drawRect(Color.Black, alpha = frame?.scrim ?: 0.16f * motion.slide)
                 }
             Box(
                 Modifier.fillMaxSize()
-                    .then(motion.layer(front))
+                    .then(motion.layer(front, frame, p, finish))
                     .background(LocalSurfaceTokens.current.canvasBackground)
                     .then(isolation)
             ) {
-                CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides if (front) owner else inactive) {
-                    holder.SaveableStateProvider(entry.entryId) {
-                        content(entry, front) {
-                            if (front && motion.exit == null) motion.exit = Exit.Button
+                // Register first so overlays in the foreground content take precedence.
+                if (front && entry.route != AppRoute.Main && motion.exit == null) {
+                    PredictiveBackHandler(enabled = true) { events ->
+                        var startY: Float? = null
+                        try {
+                            events.collect { event ->
+                                if (startY == null) startY = event.touchY
+                                motion.deltaY = event.touchY - checkNotNull(startY)
+                                motion.rightEdge = event.swipeEdge == BackEventCompat.EDGE_RIGHT
+                                motion.progress.snapTo(event.progress.coerceIn(0f, 1f))
+                            }
+                        } catch (cancel: CancellationException) {
+                            scope.launch {
+                                motion.progress.animateTo(0f, spring(
+                                    stiffness = Spring.StiffnessMediumLow,
+                                    dampingRatio = Spring.DampingRatioNoBouncy
+                                ))
+                            }
+                            throw cancel
                         }
+                        if (motion.exit == null) motion.exit = Exit.Gesture
+                    }
+                }
+                holder.SaveableStateProvider(entry.entryId) {
+                    content(entry, front) {
+                        if (front && motion.exit == null) motion.exit = Exit.Button
                     }
                 }
                 if (!front || motion.exit != null) {

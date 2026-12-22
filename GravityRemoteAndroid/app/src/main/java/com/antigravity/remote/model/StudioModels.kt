@@ -290,7 +290,7 @@ object StudioColorPalette {
         val low = modelId.lowercase(Locale.US)
         val detected = camp ?: when {
             low.contains("gemini") || low.contains("neon") || low.contains("carbon") ||
-                low.contains("argon") || low.contains("hydrogen") || low.contains("orchestrator") -> "gemini"
+                low.contains("argon") || low.contains("hydrogen") || low.contains("helium") || low.contains("orchestrator") -> "gemini"
             low.contains("claude") || low.contains("opus") || low.contains("sonnet") -> "claude"
             low.contains("gpt") -> "gpt"
             low.contains("deepseek") -> "deepseek"

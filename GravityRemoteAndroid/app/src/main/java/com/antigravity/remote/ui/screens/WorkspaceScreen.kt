@@ -122,6 +122,7 @@ import com.antigravity.remote.model.StudioColorPalette
 import com.antigravity.remote.model.StudioETAFormatter
 import com.antigravity.remote.model.StudioHeatCell
 import com.antigravity.remote.model.StudioModelUsageItem
+import com.antigravity.remote.model.AntigravityModel
 import com.antigravity.remote.model.StudioOverview
 import com.antigravity.remote.model.StudioQuotaGroup
 import com.antigravity.remote.model.StudioTab
@@ -1176,7 +1177,7 @@ private fun ActivityHeatmapCard(
 }
 
 private val modelWords = Regex(
-    """\b(gemini|neon|carbon|hydrogen|argon|orchestrator|claude|sonnet|opus)\b""",
+    """\b(gemini|neon|carbon|hydrogen|helium|argon|orchestrator|claude|sonnet|opus)\b""",
     RegexOption.IGNORE_CASE
 )
 
@@ -1193,7 +1194,11 @@ internal fun StudioKpiGrid(overview: StudioOverview) {
     } else "仅本地统计"
 
     val rawModel = overview.favoriteModel?.trim().orEmpty().ifBlank { "—" }
-    val favModel = modelWords.replace(rawModel) { it.value.lowercase().replaceFirstChar(Char::uppercase) }
+    val favModel = if (AntigravityModel.fromRaw(rawModel) == AntigravityModel.GEMINI_4_HELIUM) {
+        AntigravityModel.GEMINI_4_HELIUM.title
+    } else {
+        modelWords.replace(rawModel) { it.value.lowercase().replaceFirstChar(Char::uppercase) }
+    }
     val rowModifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

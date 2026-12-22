@@ -343,7 +343,7 @@ def extract_workspace_id(summary: dict[str, Any] | None) -> str:
 
 def detect_model_camp(model_name: str) -> str:
     s = (model_name or "").lower()
-    if any(k in s for k in ("gemini", "palm", "bard", "neon", "carbon", "argon", "hydrogen", "orchestrator", "flash")):
+    if any(k in s for k in ("gemini", "palm", "bard", "neon", "carbon", "argon", "hydrogen", "helium", "orchestrator", "flash")):
         return "gemini"
     if any(k in s for k in ("claude", "anthropic", "opus", "sonnet", "haiku")):
         return "claude"
@@ -365,12 +365,30 @@ def strip_effort_paren(label: str) -> str:
     return EFFORT_SUFFIX_RE.sub("", label).strip()
 
 
+HELIUM_ID = "gemini-4-helium"
+HELIUM_TITLE = "Gemini 4 Helium"
+
+
+def _helium_id(raw: str) -> str | None:
+    # Desktop uses gemini-helium-<effort>, Android uses gemini-4-helium-<effort>.
+    key = re.sub(r"[ _()-]+", "-", raw.strip().lower()).strip("-")
+    match = re.fullmatch(r"(?:gemini-)?(?:4-)?helium(?:-(low|medium|high|xhigh|extra))?", key)
+    if not match:
+        return None
+    effort = match.group(1)
+    if effort == "extra":
+        effort = "xhigh"
+    return f"{HELIUM_ID}-{effort}" if effort else HELIUM_ID
+
+
 def pretty_model_name(raw: str) -> str:
     if not raw:
         return "Gemini"
     if raw.startswith("MODEL_PLACEHOLDER_"):
         return raw
     low = raw.lower()
+    if _helium_id(low):
+        return HELIUM_TITLE
     if low == "gemini-pro-orchestrator-neon":
         return "Orchestrator (Neon)"
     if low == "gemini-pro-orchestrator":
@@ -405,6 +423,7 @@ def pretty_model_name(raw: str) -> str:
         "carbon": "Carbon",
         "argon": "Argon",
         "hydrogen": "Hydrogen",
+        "helium": "Helium",
         "claude": "Claude",
         "opus": "Opus",
         "sonnet": "Sonnet",
@@ -1255,12 +1274,12 @@ def quota_group_kind(g: dict[str, Any]) -> str:
         return "gemini-argon"
     if re.search(r"claude|anthropic|gpt|openai", head_probe):
         return "claude"
-    if re.search(r"gemini|google", head_probe):
+    if re.search(r"gemini|google|helium", head_probe):
         return "gemini"
     desc_low = str(g.get("description") or "").lower()
     if re.search(r"claude|anthropic|gpt|openai", desc_low):
         return "claude"
-    if re.search(r"gemini|google", desc_low):
+    if re.search(r"gemini|google|helium", desc_low):
         return "gemini"
     if re.search(r"argon|wtu", desc_low):
         return "gemini-argon"
@@ -1375,7 +1394,7 @@ def normalize_quota_groups(raw_quota: dict[str, Any] | None, user_status: dict[s
                 fam, dname = "gemini-argon", "Gemini (Argon)"
             elif any(k in hay for k in ("claude", "anthropic", "gpt", "openai")):
                 fam, dname = "claude", "Claude / GPT"
-            elif any(k in hay for k in ("gemini", "google", "carbon", "hydrogen", "neon", "flash")):
+            elif any(k in hay for k in ("gemini", "google", "carbon", "hydrogen", "helium", "neon", "flash")):
                 fam, dname = "gemini", "Gemini"
             else:
                 fam, dname = "other", lbl or "Model Pool"
@@ -1613,6 +1632,7 @@ DEFAULT_MODEL_CATALOG = {
         {"id": "gemini-4-neon", "displayName": "Gemini 4 Neon", "supportedEfforts": ["low", "medium", "high", "xhigh"], "tag": "New", "description": "旗舰深度推理，支持极高思考强度"},
         {"id": "gemini-4-carbon", "displayName": "Gemini 4 Carbon", "supportedEfforts": ["low", "medium", "high"], "tag": "", "description": "长程复杂工程推理主力"},
         {"id": "gemini-4-hydrogen", "displayName": "Gemini 4 Hydrogen", "supportedEfforts": ["low", "medium", "high", "xhigh"], "tag": "", "description": "高吞吐疾速执行模型"},
+        {"id": HELIUM_ID, "displayName": HELIUM_TITLE, "supportedEfforts": ["low", "medium", "high", "xhigh"], "tag": "", "description": "支持低至极高四档思考强度"},
         {"id": "claude-opus-5-5", "displayName": "Claude Opus 5.5", "supportedEfforts": ["low", "medium", "high"], "tag": "", "description": "深度复杂推演与长程编码"},
         {"id": "claude-sonnet-5-5", "displayName": "Claude Sonnet 5.5", "supportedEfforts": ["low", "medium", "high"], "tag": "", "description": "敏捷代码理解与日常开发"},
     ],
@@ -1899,13 +1919,21 @@ class StudioEngine:
             mid = str(c.get("modelId") or "").strip()
             moa = c.get("modelOrAlias") if isinstance(c.get("modelOrAlias"), dict) else {}
             placeholder = str(moa.get("model") or "").strip()
-            clean_lbl = strip_effort_paren(lbl)
+            desktop_id = mid
+            helium = _helium_id(mid)
+            if helium:
+                mid = helium
+            clean_lbl = HELIUM_TITLE if helium else strip_effort_paren(lbl)
             if placeholder and clean_lbl:
                 model_map[placeholder] = clean_lbl
             if placeholder and mid:
                 placeholder_to_mid[placeholder] = mid
             if mid and clean_lbl:
                 model_map[mid] = clean_lbl
+            if helium:
+                model_map[desktop_id] = HELIUM_TITLE
+                if c.get("disabled"):
+                    continue
             if mid and moa:
                 model_id_to_alias[mid] = dict(moa)
                 model_id_to_alias[mid.lower()] = dict(moa)
@@ -1934,6 +1962,7 @@ class StudioEngine:
                 continue
             mid = str(c.get("modelId") or "").strip()
             base_mid = re.sub(r"-(?:low|medium|high|xhigh|extra|max|minimal|off)$", "", mid)
+            base_mid = _helium_id(base_mid) or base_mid
             if base_mid and base_mid not in group_order:
                 group_order[base_mid] = len(group_order)
 
@@ -1942,23 +1971,32 @@ class StudioEngine:
             if not isinstance(ginfo, dict):
                 continue
             efforts = [str(lv.get("thinkingSuffix") or "").lower() for lv in (ginfo.get("supportedThinkingLevels") or []) if lv.get("thinkingSuffix")]
+            gid = _helium_id(gid) or gid
             tag_title, tag_desc = tag_by_base.get(gid, ("", ""))
             groups_out.append(
                 {
                     "id": gid,
-                    "displayName": str(ginfo.get("displayName") or pretty_model_name(gid)),
+                    "displayName": HELIUM_TITLE if gid == HELIUM_ID else str(ginfo.get("displayName") or pretty_model_name(gid)),
                     "supportedEfforts": efforts or ["low", "medium", "high"],
                     "tag": tag_title,
                     "description": tag_desc,
                 }
             )
+        # Some LS versions only expose individual clientModelConfigs.
+        if HELIUM_ID in group_order and not any(g["id"] == HELIUM_ID for g in groups_out):
+            groups_out.append(dict(next(g for g in DEFAULT_MODEL_CATALOG["groups"] if g["id"] == HELIUM_ID)))
+        for group in groups_out:
+            if group["id"] == HELIUM_ID:
+                group["supportedEfforts"] = [
+                    e for e in ("low", "medium", "high", "xhigh") if f"{HELIUM_ID}-{e}" in model_id_to_alias
+                ]
         groups_out.sort(key=lambda g: (group_order.get(g["id"], 999), g["id"]))
 
         def_model = str(((cmcd.get("defaultOverrideModelConfig") or {}).get("modelOrAlias") or {}).get("model") or "")
         def_id = "gemini-4-neon-high"
         for c in configs:
             if (c.get("modelOrAlias") or {}).get("model") == def_model and c.get("modelId"):
-                def_id = str(c["modelId"])
+                def_id = _helium_id(str(c["modelId"])) or str(c["modelId"])
                 break
 
         global _PLACEHOLDER_TO_MODEL_ID
@@ -1968,7 +2006,7 @@ class StudioEngine:
         with self._lock:
             if model_map:
                 self._model_map = model_map
-            if model_id_to_alias:
+            if configs:
                 self._model_id_to_alias = model_id_to_alias
             if groups_out:
                 self._model_catalog = {
@@ -2725,6 +2763,9 @@ class StudioEngine:
         if raw.startswith("MODEL_PLACEHOLDER_") or raw.startswith("MODEL_"):
             return {"model": raw}
 
+        raw = _helium_id(raw) or raw
+        if raw == HELIUM_ID:
+            raw += "-high"
         with self._lock:
             cached = self._model_id_to_alias.get(raw) or self._model_id_to_alias.get(raw.lower())
         if cached:
@@ -4441,6 +4482,8 @@ def _normalize_raw_model_to_app_id(
         return "gemini-4-carbon", eff or "high", None
     if "argon" in combined:
         return "gemini-4-argon", eff or "high", None
+    if "helium" in combined:
+        return HELIUM_ID, eff or "high", None
     if "hydrogen" in combined:
         return "gemini-4-hydrogen", eff or "high", None
     if "flash" in combined or "3.8" in combined:
@@ -6869,6 +6912,8 @@ class StreamRunManager:
                 cfg_candidates.append({k: v for k, v in primary_cfg.items() if k != "planModel"})
             if fallback_cfg:
                 cfg_candidates.append(fallback_cfg)
+        elif "helium" in model.lower():
+            return False, "桌面端未提供所选 Helium 思考强度，请刷新模型列表"
         else:
             cfg_candidates.append({})
 

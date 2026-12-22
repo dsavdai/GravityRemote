@@ -84,13 +84,30 @@ class AntigravityModelTest {
     }
 
     @Test
+    fun heliumAliasesAndEffortsRoundTrip() {
+        val helium = AntigravityModel.GEMINI_4_HELIUM
+        assertEquals("4 Helium", helium.shortTitle)
+        assertEquals(AntigravityModel.ModelFamily.GEMINI, helium.family)
+        assertEquals(ThinkingEffortLevel.entries, helium.supportedEfforts())
+        for (alias in listOf("helium", "Gemini Helium", "gemini-helium", "Gemini 4 Helium (XHigh)")) {
+            assertEquals(helium, AntigravityModel.fromRaw(alias))
+        }
+        for (level in ThinkingEffortLevel.entries) {
+            val id = helium.resolvedModelId(level)
+            assertEquals("gemini-4-helium-${level.apiSuffix}", id)
+            assertEquals(helium, AntigravityModel.fromRaw(id))
+            assertEquals(helium, AntigravityModel.fromRaw("gemini-helium-${level.apiSuffix}"))
+        }
+    }
+
+    @Test
     fun compactShortTitlesMatchNarrowLayout() {
         assertEquals("4 Neon", AntigravityModel.GEMINI_4_NEON.shortTitle)
         assertEquals("4 Carbon", AntigravityModel.GEMINI_4_CARBON.shortTitle)
         assertEquals("4 Hydrogen", AntigravityModel.GEMINI_4_HYDROGEN.shortTitle)
         assertEquals("Opus 5.5", AntigravityModel.CLAUDE_OPUS_55.shortTitle)
         assertEquals("Sonnet 5.5", AntigravityModel.CLAUDE_SONNET_55.shortTitle)
-        assertEquals(4, AntigravityModel.geminiModels.size)
+        assertEquals(5, AntigravityModel.geminiModels.size)
         assertEquals(2, AntigravityModel.claudeModels.size)
     }
 }

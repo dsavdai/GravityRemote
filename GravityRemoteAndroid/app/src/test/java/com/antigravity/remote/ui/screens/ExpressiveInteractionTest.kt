@@ -65,6 +65,7 @@ import com.antigravity.remote.model.HostProfile
 import com.antigravity.remote.state.AppState
 import com.antigravity.remote.state.MainTab
 import com.antigravity.remote.ui.components.ExpressiveMenuItem
+import com.antigravity.remote.ui.components.ModelAndEffortSheet
 import com.antigravity.remote.ui.components.MorphingComposerBar
 import com.antigravity.remote.ui.components.PredictiveBackFullscreenDialog
 import com.antigravity.remote.ui.components.attachmentMenuProperties
@@ -82,6 +83,27 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36], qualifiers = "w360dp-h780dp")
 class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun heliumIsSelectableInGeminiSheetWithExtraEffort() {
+        val selected = mutableStateOf(AntigravityModel.GEMINI_4_NEON)
+        val effort = mutableStateOf(ThinkingEffortLevel.EXTRA)
+        compose.setContent {
+            AntigravityTheme(AppAppearanceMode.LIGHT) {
+                ModelAndEffortSheet(
+                    selected.value, effort.value, OrchestratorPlannerModel.NEON,
+                    OrchestratorPlannerModel.entries, { selected.value = it }, { effort.value = it }, {}, {}
+                )
+            }
+        }
+        val row = compose.onNode(hasText("Gemini 4 Helium") and hasClickAction())
+        row.performScrollTo().assertIsDisplayed().performClick()
+        row.assertIsSelected()
+        compose.runOnIdle {
+            assertEquals(AntigravityModel.GEMINI_4_HELIUM, selected.value)
+            assertEquals(ThinkingEffortLevel.EXTRA, effort.value)
+        }
+    }
 
     @Test
     fun overviewShowsAllPoolsAndRefreshes() {
@@ -114,8 +136,8 @@ class ExpressiveInteractionTest {
 
     @Test
     fun roundTwelveVersion() {
-        assertEquals(12, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.3", BuildConfig.VERSION_NAME)
+        assertEquals(13, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.4", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -214,6 +236,7 @@ class ExpressiveInteractionTest {
         compose.onAllNodesWithText("—").assertCountEquals(2)
 
         for ((raw, expected) in listOf(
+            "gemini helium" to "Gemini 4 Helium",
             "Gemini neon" to "Gemini Neon",
             "gemini carbon" to "Gemini Carbon",
             "gemini-neon" to "Gemini-Neon",

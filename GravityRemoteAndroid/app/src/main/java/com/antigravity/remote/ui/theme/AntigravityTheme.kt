@@ -456,7 +456,8 @@ fun OfficialModelLogo(
     when (model) {
         AntigravityModel.GEMINI_4_NEON,
         AntigravityModel.GEMINI_4_CARBON,
-        AntigravityModel.GEMINI_4_HYDROGEN -> {
+        AntigravityModel.GEMINI_4_HYDROGEN,
+        AntigravityModel.GEMINI_4_HELIUM -> {
             Image(
                 painter = painterResource(R.drawable.brand_gemini_logo),
                 contentDescription = model.title,

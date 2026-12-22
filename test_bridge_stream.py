@@ -60,6 +60,49 @@ class StreamTests:
                         BRIDGE_DISABLE_TITLE_TRANSLATION="1"):
             cls.bridge = import_module(cls.package + ".antigravity_bridge")
 
+    def test_helium_catalog_routing_and_history(self):
+        b = self.bridge
+        with patch.object(b.threading.Thread, "start"), patch.object(b.StudioEngine, "_load_disk_caches"):
+            studio = b.StudioEngine(SimpleNamespace(is_online=False))
+        levels = {"low": 558, "medium": 557, "high": 556, "xhigh": 559}
+        configs = [
+            {"modelId": f"gemini-helium-{level}", "label": f"Gemini Helium ({level})",
+             "modelOrAlias": {"model": f"MODEL_PLACEHOLDER_M{number}"}}
+            for level, number in levels.items()
+        ]
+        data = {"clientModelConfigs": configs}
+        status = {"userStatus": {"cascadeModelConfigData": data}}
+        self.assertEqual("gemini", b.detect_model_camp("Helium"))
+        self.assertEqual("gemini", b.quota_group_kind({"id": "helium"}))
+        with patch.object(b, "_PLACEHOLDER_TO_MODEL_ID", {}), patch.object(b, "STUDIO", studio), \
+                patch.object(b.LS_CLIENT, "call_raw", return_value=(200, b"")) as send:
+            for grouped in ({}, {"gemini-helium": {"displayName": "Gemini Helium"}}):
+                data["groupedModels"] = grouped
+                studio._update_model_catalog_from_user_status(status)
+                group, = studio.get_model_catalog()["groups"]
+                self.assertEqual("gemini-4-helium", group["id"])
+                self.assertEqual("Gemini 4 Helium", group["displayName"])
+                self.assertEqual(list(levels), group["supportedEfforts"])
+            manager = b.StreamRunManager()
+            for level, number in levels.items():
+                alias = {"model": f"MODEL_PLACEHOLDER_M{number}"}
+                app_id = f"gemini-4-helium-{level}"
+                for key in (app_id, f"gemini-helium-{level}", f"Gemini Helium ({level})", f"helium-{level}"):
+                    self.assertEqual(alias, studio.resolve_model_or_alias(key))
+                self.assertTrue(manager._send_ls_user_message("test", "hello", app_id)[0])
+                payload = json.loads(send.call_args.args[2])
+                self.assertEqual(alias, payload["cascadeConfig"]["plannerConfig"]["requestedModel"])
+                history = [{"metadata": {"generatorModel": alias["model"]}}]
+                active = b.detect_conversation_active_model(history, studio.get_model_map_copy())
+                self.assertEqual("gemini-4-helium", active["activeModel"])
+                self.assertEqual("Gemini 4 Helium", active["activeModelLabel"])
+                self.assertEqual(level, active["activeEffort"])
+            configs[-1]["disabled"] = True
+            studio._update_model_catalog_from_user_status(status)
+            send.reset_mock()
+            self.assertFalse(manager._send_ls_user_message("test", "hello", "gemini-4-helium-xhigh")[0])
+            send.assert_not_called()
+
     def test_codex_quota_protocol_and_cache(self):
         bridge = self.bridge
         limits = {"planType": "team",

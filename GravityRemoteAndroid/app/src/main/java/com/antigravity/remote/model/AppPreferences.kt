@@ -162,6 +162,14 @@ enum class AntigravityModel(
             ThinkingEffortLevel.EXTRA
         )
     ),
+    GEMINI_4_HELIUM(
+        id = "gemini-4-helium",
+        family = ModelFamily.GEMINI,
+        title = "Gemini 4 Helium",
+        shortTitle = "4 Helium",
+        subtitle = "支持低至极高四档思考强度",
+        baseSupportedEfforts = ThinkingEffortLevel.entries
+    ),
     ORCHESTRATOR(
         id = "orchestrator",
         family = ModelFamily.GEMINI,
@@ -241,16 +249,23 @@ enum class AntigravityModel(
     }
 
     companion object {
+        private val heliumAlias = Regex(
+            """(?:gemini[ _-])?(?:4[ _-])?helium(?:[ _-]\(?(?:low|medium|high|xhigh|extra)\)?)?""",
+            RegexOption.IGNORE_CASE
+        )
+
         val geminiModels = listOf(
             GEMINI_4_NEON,
             GEMINI_4_CARBON,
             GEMINI_4_HYDROGEN,
+            GEMINI_4_HELIUM,
             ORCHESTRATOR
         )
         val claudeModels = listOf(CLAUDE_OPUS_55, CLAUDE_SONNET_55)
 
         fun fromRaw(raw: String?): AntigravityModel {
             val cleaned = raw?.trim() ?: return GEMINI_4_NEON
+            if (heliumAlias.matches(cleaned)) return GEMINI_4_HELIUM
             return when (cleaned.lowercase()) {
                 "claude-opus-5-5-thinking" -> CLAUDE_OPUS_55
                 "claude-sonnet-5-5-thinking" -> CLAUDE_SONNET_55

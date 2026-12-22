@@ -19,6 +19,19 @@ class TaskAlertNotifierTest {
     private val event = TaskAlert("task_completed", "chat-a", "local", "完成", "查看结果")
 
     @Test
+    fun islandOwnsOnlyTrackedCompletionsAndDeduplicatesDelayedPush() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context.getSystemService(NotificationManager::class.java)!!).setNotificationsEnabled(true)
+        var tracked = true
+        val notifier = TaskAlertNotifier(context, { true }, { null }) { tracked && it == "chat-a" }
+        assertFalse(notifier.post(event))
+        assertTrue(notifier.post(event.copy(type = "task_decision", eventKey = "decision")))
+        assertTrue(notifier.post(event.copy(conversationId = "b", eventKey = "other")))
+        tracked = false
+        assertFalse(notifier.post(event.copy(eventKey = "delayed"), remote = true))
+    }
+
+    @Test
     fun persistentAlertDeduplicatesRemoteAndOpensConversation() {
         val context = RuntimeEnvironment.getApplication()
         val manager = context.getSystemService(NotificationManager::class.java)!!

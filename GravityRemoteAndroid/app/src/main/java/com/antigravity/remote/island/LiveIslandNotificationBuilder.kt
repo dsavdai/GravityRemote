@@ -16,7 +16,8 @@ import com.antigravity.remote.R
 
 internal class LiveIslandNotificationBuilder(private val context: Context) {
     companion object {
-        const val COMPLETION_CHANNEL = "live_island_completed"
+        const val COMPLETION_CHANNEL = "live_island_completed_v2"
+        const val COMPLETION_TIMEOUT = 15_000L
         const val CHANNEL = "live_island"
         const val OPEN = "com.antigravity.remote.OPEN_ISLAND"
         const val DISCONNECT = "com.antigravity.remote.DISCONNECT_ISLAND"
@@ -32,15 +33,15 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
         manager.createNotificationChannel(channel)
         manager.createNotificationChannel(NotificationChannel(
             COMPLETION_CHANNEL, "灵动岛任务完成", NotificationManager.IMPORTANCE_HIGH
-        ))
+        ).apply { enableVibration(true) })
     }
 
     fun build(content: IslandContent): Notification {
         // ColorOS favors ProgressStyle for active tasks. Keep BigText as a safe fallback.
-        if (Build.VERSION.SDK_INT >= 36 && !content.isCompleted) {
+        if (Build.VERSION.SDK_INT >= 36) {
             val candidate = runCatching { buildTemplate(content, progress = true) }.getOrNull()
             if (candidate != null) {
-                if (candidate.hasPromotableCharacteristics()) return candidate
+                if (content.isCompleted || candidate.hasPromotableCharacteristics()) return candidate
                 val standard = buildTemplate(content, progress = false)
                 // Early 36.0 builds reject both templates without colorization. Preserve
                 // the OPPO presentation there, and never lose eligibility vs. BigText.
@@ -50,19 +51,42 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
         return buildTemplate(content, progress = false)
     }
 
-    private fun buildTemplate(content: IslandContent, progress: Boolean): Notification {
-        val open = PendingIntent.getActivity(context, content.conversationId.hashCode(),
+    private fun openIntent(content: IslandContent) =
+        PendingIntent.getActivity(context, content.conversationId.hashCode(),
             Intent(context, MainActivity::class.java).setAction(OPEN)
                 .putExtra(TaskAlertNotifier.ID, content.conversationId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), FLAGS)
-        val channel = if (content.isCompleted) COMPLETION_CHANNEL else CHANNEL
-        val base = NotificationCompat.Builder(context, channel)
+
+    fun buildCompletionPopup(content: IslandContent): Notification {
+        val open = openIntent(content)
+        val popup = NotificationCompat.Builder(context, COMPLETION_CHANNEL)
+            .setSmallIcon(R.drawable.ic_live_island)
+            .setContentTitle(content.title)
+            .setContentText(content.body)
+            .setContentIntent(open)
+            .addAction(NotificationCompat.Action.Builder(R.drawable.ic_live_island, "前往对话", open).build())
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setTimeoutAfter(COMPLETION_TIMEOUT)
+            .build()
+        return Notification.Builder.recoverBuilder(context, popup)
+            .setLargeIcon(Icon.createWithResource(context, R.drawable.antigravity_logo))
+            .build()
+    }
+
+    private fun buildTemplate(content: IslandContent, progress: Boolean): Notification {
+        val open = openIntent(content)
+        val base = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_live_island)
             .setContentTitle(content.title)
             .setContentText(content.body)
             .setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setOnlyAlertOnce(!content.isCompleted)
+            .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setOngoing(true)
         if (content.conversationId != null) {
@@ -93,7 +117,9 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
             builder.addExtras(Bundle().apply { putBoolean(PROMOTE, true) })
         }
         if (Build.VERSION.SDK_INT >= 36 && progress) {
-            builder.setStyle(Notification.ProgressStyle().setProgressIndeterminate(true))
+            builder.setStyle(Notification.ProgressStyle().apply {
+                if (content.isCompleted) setProgress(100) else setProgressIndeterminate(true)
+            })
         } else {
             builder.setStyle(Notification.BigTextStyle().bigText(content.body))
         }

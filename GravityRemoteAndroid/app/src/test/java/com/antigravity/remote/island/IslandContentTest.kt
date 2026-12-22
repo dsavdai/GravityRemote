@@ -19,7 +19,11 @@ class IslandContentTest {
         assertEquals("任务 1\n任务 2\n任务 3", content.body)
         assertEquals("1", content.conversationId)
         assertEquals("1", IslandContent.from(tasks.take(1)).conversationId)
-        assertEquals("已完成", IslandContent.completed(tasks.first()).chip)
+        val done = IslandContent.completed(tasks.first())
+        assertEquals("已完成", done.chip)
+        assertTrue(done.isCompleted)
+        assertEquals("1", done.conversationId)
+        assertEquals("任务 1", done.title)
     }
 
     @Test fun decisionTakesPriorityAcrossSourcesAndSkipsUnreadAndArchived() {

@@ -62,7 +62,8 @@ internal class TaskTransitions {
 internal class TaskAlertNotifier(
     private val context: Context,
     private val enabled: () -> Boolean,
-    private val viewing: () -> String?
+    private val viewing: () -> String?,
+    private val islandHandlesCompletion: (String) -> Boolean = { false }
 ) {
     companion object {
         const val OPEN = "OPEN_TASK_ALERT"
@@ -105,7 +106,8 @@ internal class TaskAlertNotifier(
 
     fun post(alert: TaskAlert, remote: Boolean = false): Boolean {
         if (alert.type != "task_test" && (duplicate(alert, remote) || !enabled() ||
-                viewing() == alert.conversationId)) return false
+                viewing() == alert.conversationId ||
+                (alert.type == "task_completed" && islandHandlesCompletion(alert.conversationId)))) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!manager.areNotificationsEnabled()) return false
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "任务完成与决策通知",

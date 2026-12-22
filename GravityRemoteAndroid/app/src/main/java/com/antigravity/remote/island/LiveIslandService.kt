@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 class LiveIslandService : Service() {
     internal companion object {
         const val NOTIFICATION_ID = 4201
+        const val COMPLETION_NOTIFICATION_ID = 4202
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

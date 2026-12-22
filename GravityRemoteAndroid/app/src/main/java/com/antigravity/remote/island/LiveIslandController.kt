@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.antigravity.remote.island.LiveIslandService.Companion.COMPLETION_NOTIFICATION_ID
 import com.antigravity.remote.push.TaskAlertNotifier
 import com.antigravity.remote.state.AppState
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +45,14 @@ internal class LiveIslandController(
     private var hostId: String? = null
     private var dismissed = emptySet<String>()
 
-    private var running: IslandTask? = null
+    private val builder by lazy { LiveIslandNotificationBuilder(context) }
+    private var running = emptyMap<String, IslandTask>()
+    private var popupId: String? = null
+
+    fun handlesCompletion(id: String): Boolean =
+        (id in running || popupId == id) &&
+            manager.getNotificationChannel(LiveIslandNotificationBuilder.COMPLETION_CHANNEL)
+                ?.importance != NotificationManager.IMPORTANCE_NONE
 
     internal data class Input(
         val host: String?, val tasks: List<IslandTask>, val enabled: Boolean,
@@ -92,26 +100,44 @@ internal class LiveIslandController(
         when {
             !input.enabled -> testing = false
             input.test -> {
-                running = null
+                running = emptyMap()
+                clearPopup()
                 publish(IslandContent.demo, input.foreground)
             }
             paused -> stop()
-            input.tasks.isNotEmpty() -> {
-                dismissed = emptySet()
-                running = input.tasks.firstOrNull { !it.waiting }
-                publish(IslandContent.from(input.tasks), input.foreground)
-            }
-            content.value == IslandContent.demo -> stop()
-            content.value != null && finishJob == null -> {
-                val task = running ?: return stop()
-                running = null
-                if (state.conversations.any { it.id == task.id && it.isArchived }) return stop()
-                content.value = IslandContent.completed(task)
-                finishJob = scope.launch {
-                    delay(15_000)
-                    stop()
-                }
-            }
+            else -> updateTasks(input)
+        }
+    }
+
+    private fun updateTasks(input: Input) {
+        val activeIds = input.tasks.mapTo(mutableSetOf()) { it.id }
+        val finished = running.values.firstOrNull { task ->
+            task.id !in activeIds && state.conversations.none { it.id == task.id && it.isArchived }
+        }
+        // A decision pauses an already running task without completing it.
+        running = input.tasks.filter { !it.waiting || it.id in running }.associateBy { it.id }
+        if (input.tasks.isNotEmpty()) {
+            dismissed = emptySet()
+            publish(IslandContent.from(input.tasks), input.foreground)
+        } else if (finished == null && content.value != null && content.value?.isCompleted != true) {
+            stop()
+        }
+        if (finished == null) return
+
+        val completed = IslandContent.completed(finished)
+        // Keep polling other tasks. A background-only session may have no service at all.
+        if (input.tasks.isEmpty()) publish(completed, input.foreground)
+        finishJob?.cancel()
+        popupId = finished.id
+        try {
+            manager.cancel(COMPLETION_NOTIFICATION_ID)
+            manager.notify(COMPLETION_NOTIFICATION_ID, builder.buildCompletionPopup(completed))
+        } catch (_: SecurityException) {
+            // Notification permission can be revoked between refresh and delivery.
+        }
+        finishJob = scope.launch {
+            delay(LiveIslandNotificationBuilder.COMPLETION_TIMEOUT)
+            dismissCompletion(finished.id)
         }
     }
 
@@ -137,8 +163,7 @@ internal class LiveIslandController(
     }
 
     private fun publish(next: IslandContent, foreground: Boolean) {
-        finishJob?.cancel()
-        finishJob = null
+        if (content.value?.isCompleted == true) clearPopup()
         val start = content.value == null
         // Android restricts new foreground services while the activity is in the background.
         if (start && !foreground) return
@@ -154,14 +179,20 @@ internal class LiveIslandController(
     }
 
     fun dismissCompletion(id: String?) {
-        val current = content.value ?: return
-        if (current.isCompleted && current.conversationId == id) stop()
+        if (id == null || popupId != id) return
+        if (content.value?.isCompleted == true) stop() else clearPopup()
+    }
+
+    private fun clearPopup() {
+        finishJob?.cancel()
+        finishJob = null
+        if (popupId != null) manager.cancel(COMPLETION_NOTIFICATION_ID)
+        popupId = null
     }
 
     private fun stop() {
-        running = null
-        finishJob?.cancel()
-        finishJob = null
+        running = emptyMap()
+        clearPopup()
         postedAsPromoted = null
         content.value = null
     }

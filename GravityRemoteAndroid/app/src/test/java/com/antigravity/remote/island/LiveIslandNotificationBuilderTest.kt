@@ -17,8 +17,8 @@ class LiveIslandNotificationBuilderTest {
     fun appIdentityAndVersionMatchRelease() {
         val context = RuntimeEnvironment.getApplication()
         assertEquals("Remote", context.getString(R.string.app_name))
-        assertEquals(14, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.5", BuildConfig.VERSION_NAME)
+        assertEquals(15, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.6", BuildConfig.VERSION_NAME)
     }
 
     // The platform exposes custom RemoteViews only through these legacy fields.
@@ -30,7 +30,7 @@ class LiveIslandNotificationBuilderTest {
         val notification = LiveIslandNotificationBuilder(context).build(
             IslandContent.from(listOf(IslandTask("42", "检查更新"))))
         assertNull(notification.getLargeIcon())
-        assertEquals(R.drawable.ic_live_island, notification.smallIcon.resId)
+        assertEquals(R.drawable.ic_live_island_remote, notification.smallIcon.resId)
         val channel = context.getSystemService(NotificationManager::class.java)!!
             .getNotificationChannel(notification.channelId)
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
@@ -56,7 +56,9 @@ class LiveIslandNotificationBuilderTest {
         assertTrue(notification.extras.getBoolean("android.requestPromotedOngoing"))
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
         assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
-        assertEquals("断开连接", notification.actions.single().title.toString())
+        val disconnect = notification.actions.single()
+        assertEquals("断开连接", disconnect.title.toString())
+        assertEquals(R.drawable.ic_live_island_stop, disconnect.getIcon()?.resId)
         assertNotNull(notification.contentIntent)
         assertEquals("检查更新", notification.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("Antigravity 正在工作", notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())

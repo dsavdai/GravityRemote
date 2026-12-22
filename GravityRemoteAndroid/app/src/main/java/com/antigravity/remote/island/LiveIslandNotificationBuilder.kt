@@ -39,7 +39,7 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
     fun build(content: IslandContent): Notification {
         val open = openIntent(content)
         val base = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_live_island)
+            .setSmallIcon(R.drawable.ic_live_island_remote)
             .setContentTitle(content.title)
             .setContentText(content.body)
             .setContentIntent(open)
@@ -52,7 +52,7 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
         } else {
             val stop = PendingIntent.getService(context, 1,
                 Intent(context, LiveIslandService::class.java).setAction(DISCONNECT), FLAGS)
-            base.addAction(android.R.drawable.ic_menu_close_clear_cancel, "断开连接", stop)
+            base.addAction(R.drawable.ic_live_island_stop, "断开连接", stop)
         }
         val builder = Notification.Builder.recoverBuilder(context, base.build())
             .setStyle(Notification.BigTextStyle().bigText(content.body))

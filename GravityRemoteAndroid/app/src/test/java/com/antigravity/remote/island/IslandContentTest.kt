@@ -17,9 +17,9 @@ class IslandContentTest {
         assertEquals("4 个任务正在运行", content.title)
         assertEquals("处理中", content.chip)
         assertEquals("任务 1\n任务 2\n任务 3", content.body)
-        assertNull(content.conversationId)
+        assertEquals("1", content.conversationId)
         assertEquals("1", IslandContent.from(tasks.take(1)).conversationId)
-        assertEquals("已完成", IslandContent.completed.chip)
+        assertEquals("已完成", IslandContent.completed(tasks.first()).chip)
     }
 
     @Test fun decisionTakesPriorityAcrossSourcesAndSkipsUnreadAndArchived() {
@@ -35,7 +35,7 @@ class IslandContentTest {
         assertEquals("待确认", content.chip)
         assertEquals("1 个任务等待确认", content.title)
         assertEquals("审核", content.body)
-        assertNull(content.conversationId)
+        assertEquals("a", content.conversationId)
     }
 
     @Test fun demoAndTitlePrivacy() {

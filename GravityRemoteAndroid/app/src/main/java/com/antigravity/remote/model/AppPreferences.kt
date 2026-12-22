@@ -314,6 +314,7 @@ data class SlashCommandDefinition(
         val builtIn = listOf(
             SlashCommandDefinition("plan", "/plan ", "规划方案", "先拆解架构与实施步骤再执行", "plan"),
             SlashCommandDefinition("goal", "/goal ", "长程目标", "持续推进直至目标完整闭环", "goal"),
+            SlashCommandDefinition("btw", "/btw ", "顺便一问", "临时提问", "btw"),
             SlashCommandDefinition("boost", "/boost ", "深度思考", "多维度推理、策略权衡与严格校验", "boost"),
             SlashCommandDefinition("grill", "/grill-me ", "需求对齐", "通过交互追问明确设计取舍", "grill"),
             SlashCommandDefinition("schedule", "/schedule ", "定时任务", "创建周期性或延时执行的后台计划", "schedule"),

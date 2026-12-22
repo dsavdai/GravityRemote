@@ -44,7 +44,9 @@ internal class LiveIslandController(
     private var hostId: String? = null
     private var dismissed = emptySet<String>()
 
-    private data class Input(
+    private var running: IslandTask? = null
+
+    internal data class Input(
         val host: String?, val tasks: List<IslandTask>, val enabled: Boolean,
         val foreground: Boolean, val test: Boolean
     )
@@ -79,7 +81,7 @@ internal class LiveIslandController(
         }.getOrNull()
     }
 
-    private fun update(input: Input) {
+    internal fun update(input: Input) {
         if (hostId != input.host || !input.enabled) {
             stop()
             hostId = input.host
@@ -89,17 +91,24 @@ internal class LiveIslandController(
         paused = dismissed.isNotEmpty() && input.tasks.all { it.id in dismissed }
         when {
             !input.enabled -> testing = false
-            input.test -> publish(IslandContent.demo, input.foreground)
+            input.test -> {
+                running = null
+                publish(IslandContent.demo, input.foreground)
+            }
             paused -> stop()
             input.tasks.isNotEmpty() -> {
                 dismissed = emptySet()
+                running = input.tasks.firstOrNull { !it.waiting }
                 publish(IslandContent.from(input.tasks), input.foreground)
             }
             content.value == IslandContent.demo -> stop()
             content.value != null && finishJob == null -> {
-                content.value = IslandContent.completed
+                val task = running ?: return stop()
+                running = null
+                if (state.conversations.any { it.id == task.id && it.isArchived }) return stop()
+                content.value = IslandContent.completed(task)
                 finishJob = scope.launch {
-                    delay(3000)
+                    delay(15_000)
                     stop()
                 }
             }
@@ -144,7 +153,13 @@ internal class LiveIslandController(
         }
     }
 
+    fun dismissCompletion(id: String?) {
+        val current = content.value ?: return
+        if (current.isCompleted && current.conversationId == id) stop()
+    }
+
     private fun stop() {
+        running = null
         finishJob?.cancel()
         finishJob = null
         postedAsPromoted = null

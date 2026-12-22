@@ -61,7 +61,7 @@ class LiveIslandService : Service() {
             scope.launch {
                 // Updating one source must not cancel the other half of the same refresh.
                 val pollingNeeded = island.content.map {
-                    it != null && it != IslandContent.demo && it != IslandContent.completed
+                    it != null && it != IslandContent.demo && !it.isCompleted
                 }.distinctUntilChanged()
                 pollingNeeded.collectLatest { polling ->
                     if (!polling) return@collectLatest

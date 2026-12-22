@@ -859,9 +859,12 @@ private fun StudioOverviewSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val quotaScope = rememberCoroutineScope()
         if (overview.quotaGroups.isNotEmpty()) {
             QuotaQuickStrip(
                 groups = overview.quotaGroups,
+                refreshing = appState.isRefreshingQuotas,
+                onRefresh = { quotaScope.launch { appState.refreshStudioQuotasManually() } },
                 showPaceBadges = appState.preferences.showQuotaPaceBadges,
                 onTap = { appState.selectStudioTab(StudioTab.QUOTAS) }
             )
@@ -907,7 +910,9 @@ private fun StudioOverviewSection(
 }
 
 @Composable
-private fun QuotaQuickStrip(
+internal fun QuotaQuickStrip(
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
     groups: List<StudioQuotaGroup>,
     showPaceBadges: Boolean = true,
     onTap: () -> Unit
@@ -939,6 +944,13 @@ private fun QuotaQuickStrip(
                 modifier = Modifier.padding(start = 6.dp)
             )
             Spacer(modifier = Modifier.weight(1f))
+            androidx.compose.material3.IconButton(onClick = onRefresh, enabled = !refreshing) {
+                if (refreshing) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Rounded.Refresh, "实时刷新配额", Modifier.size(20.dp), tint = tokens.accentText)
+                }
+            }
             Text(
                 text = "查看详情",
                 fontSize = 12.sp,
@@ -952,42 +964,41 @@ private fun QuotaQuickStrip(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            groups.take(2).forEach { grp ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(tokens.subtleFill)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = grp.name,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = tokens.primaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (showPaceBadges) {
-                            PaceBadge(status = grp.paceStatus, label = grp.paceLabel)
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        groups.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { grp ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tokens.subtleFill)
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        grp.fiveHour?.remaining?.let { rem5h ->
-                            MiniQuotaBar("5h", rem5h, Modifier.weight(1f))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = grp.name,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tokens.primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (showPaceBadges) {
+                                PaceBadge(status = grp.paceStatus, label = grp.paceLabel)
+                            }
                         }
-                        grp.weekly?.remaining?.let { remWk ->
-                            MiniQuotaBar("周", remWk, Modifier.weight(1f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            grp.fiveHour?.remaining?.let { rem5h ->
+                                MiniQuotaBar("5h", rem5h, Modifier.weight(1f))
+                            }
+                            grp.weekly?.remaining?.let { remWk ->
+                                MiniQuotaBar("周", remWk, Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -1747,6 +1758,13 @@ private fun StudioQuotasSection(appState: AppState) {
                 )
             }
         } else {
+            appState.studioOverview?.quotaUpdatedAt?.let { timestamp ->
+                val local = runCatching {
+                    java.time.Instant.parse(timestamp).atZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"))
+                }.getOrDefault(timestamp)
+                Text("上次刷新 $local", fontSize = 12.sp, color = tokens.secondaryText)
+            }
             groups.forEach { grp ->
                 QuotaPoolCard(
                     grp = grp,
@@ -1784,6 +1802,9 @@ private fun QuotaPoolCard(grp: StudioQuotaGroup, nowMs: Long, showPaceBadges: Bo
             }
         }
 
+        grp.description?.takeIf { it.isNotBlank() }?.let {
+            Text(it, fontSize = 12.sp, color = tokens.secondaryText)
+        }
         grp.fiveHour?.let { five ->
             if (five.available && !five.disabled && five.remaining != null) {
                 QuotaWindowRow("5 小时窗口 (5h)", five.remaining, five.resetAt, nowMs)

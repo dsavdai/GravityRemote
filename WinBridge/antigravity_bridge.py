@@ -25,6 +25,8 @@ import os
 import queue
 import re
 import secrets
+import shutil
+import subprocess
 import signal
 import socket
 import sys
@@ -1441,6 +1443,110 @@ def normalize_quota_groups(raw_quota: dict[str, Any] | None, user_status: dict[s
     return out
 
 
+_codex_lock = threading.Lock()
+_codex_cache = None
+_codex_expires = 0.0
+
+
+def _codex_executable():
+    if os.name == "nt" and os.getenv("LOCALAPPDATA"):
+        root = Path(os.environ["LOCALAPPDATA"]) / "OpenAI/Codex/bin"
+        latest = max(root.glob("*/codex.exe"), key=lambda p: p.stat().st_mtime, default=None)
+        if latest:
+            return str(latest)
+    executable = shutil.which("codex")
+    if not executable and os.name == "posix":
+        executable = next((p for p in ("/opt/homebrew/bin/codex", "/usr/local/bin/codex")
+                           if os.access(p, os.X_OK)), None)
+    return executable
+
+
+def _read_codex_limits(executable):
+    deadline = time.monotonic() + 8
+    proc = subprocess.Popen(
+        [executable, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    replies = queue.Queue()
+
+    def exchange():
+        def send(message):
+            print(json.dumps(message), file=proc.stdin, flush=True)
+
+        try:
+            send({"id": 1, "method": "initialize", "params": {
+                "clientInfo": {"name": "gravityremote", "version": "1.0"}}})
+            for line in proc.stdout:
+                message = json.loads(line)
+                if message.get("id") == 1:
+                    if "error" in message:
+                        break
+                    send({"method": "initialized", "params": {}})
+                    send({"id": 2, "method": "account/rateLimits/read", "params": {}})
+                elif message.get("id") == 2:
+                    replies.put(message.get("result"))
+                    return
+        except (OSError, ValueError, AttributeError):
+            pass
+        finally:
+            replies.put(None)
+
+    worker = threading.Thread(target=exchange, daemon=True)
+    try:
+        worker.start()
+        return replies.get(timeout=max(0, deadline - time.monotonic()))
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        worker.join(timeout=0.5)
+        proc.stdin.close()
+        proc.stdout.close()
+
+
+def _codex_group(result):
+    limits = result.get("rateLimits") or (result.get("rateLimitsByLimitId") or {}).get("codex") or {}
+    buckets = []
+    for key, minutes, window in (("primary", 300, "5h"), ("secondary", 10080, "weekly")):
+        item = limits.get(key) or {}
+        if item.get("windowDurationMins") != minutes or item.get("usedPercent") is None:
+            continue
+        reset = item.get("resetsAt")
+        buckets.append({
+            "bucketId": "codex_cli-" + window, "window": window,
+            "remainingFraction": 1 - float(item["usedPercent"]) / 100,
+            "resetTime": datetime.datetime.fromtimestamp(reset, datetime.timezone.utc).isoformat() if reset else None,
+        })
+    if not buckets:
+        return None
+    plan = str(limits.get("planType") or "").capitalize()
+    raw = {"displayName": "Codex CLI", "buckets": buckets,
+           "description": f"Codex CLI · {plan} 订阅" if plan else "Codex CLI"}
+    group = normalize_quota_groups({"groups": [raw]}, None, int(time.time() * 1000))[0]
+    group.update(id="codex_cli", kind="codex_cli", name="Codex CLI")
+    return group
+
+
+def _fetch_codex_cli_quota_group(force: bool = False):
+    global _codex_cache, _codex_expires
+    with _codex_lock:
+        if not force and time.monotonic() < _codex_expires:
+            return _codex_cache
+        try:
+            executable = _codex_executable()
+            result = _read_codex_limits(executable) if executable else None
+            _codex_cache = _codex_group(result) if result else None
+        except (OSError, ValueError, TypeError, AttributeError, OverflowError, subprocess.SubprocessError, queue.Empty):
+            _codex_cache = None
+        _codex_expires = time.monotonic() + 60
+        return _codex_cache
+
+
 DEFAULT_MODEL_CATALOG = {
     "defaultModelId": "gemini-4-neon-high",
     "groups": [
@@ -2020,10 +2126,21 @@ class StudioEngine:
         return changed
 
     def refresh_quotas_and_models(self, force_refresh: bool = False) -> list[dict[str, Any]]:
-        if not self._ls.is_online:
-            with self._lock:
-                return list(self._quota_groups)
+        groups = self._desktop_quotas(force_refresh) if self._ls.is_online else []
+        codex = _fetch_codex_cli_quota_group(force_refresh)
+        with self._lock:
+            if not groups:
+                groups = [g for g in self._quota_groups if g["id"] != "codex_cli"]
+            if codex:
+                groups.append(codex)
+            if groups != self._quota_groups or force_refresh:
+                self._revision += 1
+            self._quota_groups = groups
+            self._quota_updated_at = utc_now_iso()
+            self._last_quota_fetch_mono = time.monotonic()
+            return list(groups)
 
+    def _desktop_quotas(self, force_refresh: bool):
         now_mono = time.monotonic()
         # QuotaForceRefreshGuard：强制刷新至少间隔 60s，防止宿主风控
         allow_force = False
@@ -2043,15 +2160,7 @@ class StudioEngine:
         now_ms = int(time.time() * 1000)
         with self._lock:
             last_user_status = self._last_user_status
-        groups = normalize_quota_groups(rq, last_user_status, now_ms)
-        if groups:
-            with self._lock:
-                if groups != self._quota_groups:
-                    self._revision += 1
-                self._quota_groups = groups
-                self._quota_updated_at = utc_now_iso()
-                self._last_quota_fetch_mono = time.monotonic()
-        return self.get_quota_groups()
+        return normalize_quota_groups(rq, last_user_status, now_ms)
 
     def _sync_once(self) -> None:
         online = self._ls.is_online
@@ -2062,6 +2171,8 @@ class StudioEngine:
                 self._revision += 1
 
         if not online:
+            if time.monotonic() - self._last_quota_fetch_mono >= 60:
+                self.refresh_quotas_and_models()
             return
 
         now_mono = time.monotonic()
@@ -8160,6 +8271,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/api/v1/studio", "/api/v1/studio/overview"):
+            if (qs.get("force") or ["0"])[0] == "1":
+                STUDIO.refresh_quotas_and_models(force_refresh=True)
             range_id = (qs.get("range") or ["all"])[0]
             workspace = (qs.get("workspace") or ["all"])[0]
             inc_arch_raw = (qs.get("includeArchived") or ["1"])[0]
@@ -8663,7 +8776,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(payload, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
             return
 
-        if path == "/api/v1/studio/quotas/refresh":
+        if path in ("/api/v1/studio/quotas/refresh", "/api/v1/studio/quota/refresh"):
             self._read_json()
             groups = STUDIO.refresh_quotas_and_models(force_refresh=True)
             self._send_json(

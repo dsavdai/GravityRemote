@@ -1,5 +1,8 @@
 """Run with python -m unittest test_bridge_stream from the repository root."""
+import io
+import json
 import os
+import queue
 import tempfile
 import time
 import unittest
@@ -56,6 +59,43 @@ class StreamTests:
         with patch.dict(os.environ, BRIDGE_DATA_DIR=folder.name, ANTIGRAVITY_APP_DATA_DIR=folder.name,
                         BRIDGE_DISABLE_TITLE_TRANSLATION="1"):
             cls.bridge = import_module(cls.package + ".antigravity_bridge")
+
+    def test_codex_quota_protocol_and_cache(self):
+        bridge = self.bridge
+        limits = {"planType": "team",
+                  "primary": {"windowDurationMins": 300, "usedPercent": 25, "resetsAt": 4102444800},
+                  "secondary": {"windowDurationMins": 10080, "usedPercent": 120}}
+        messages = [{"id": 1, "result": {}}, {"method": "notice"},
+                    {"id": 2, "result": {"rateLimitsByLimitId": {"codex": limits}}}]
+        proc = Mock(stdout=io.StringIO("\n".join(map(json.dumps, messages))), stdin=Mock())
+        proc.poll.return_value = None
+        with patch.object(bridge, "_codex_executable", return_value="codex"), \
+                patch.object(bridge.subprocess, "Popen", return_value=proc) as start:
+            group = bridge._fetch_codex_cli_quota_group(force=True)
+            self.assertEqual("codex_cli", group["id"])
+            self.assertEqual("Codex CLI · Team 订阅", group["description"])
+            self.assertEqual(0.75, group["fiveHour"]["remaining"])
+            self.assertEqual("2100-01-01T00:00:00Z", group["fiveHour"]["resetAt"])
+            self.assertEqual(0, group["weekly"]["remaining"])
+            self.assertEqual("low", group["paceStatus"])
+            self.assertIs(group, bridge._fetch_codex_cli_quota_group())
+            start.assert_called_once()
+            proc.terminate.assert_called_once()
+            sent = "".join(call.args[0] for call in proc.stdin.write.call_args_list)
+            self.assertEqual(["initialize", "initialized", "account/rateLimits/read"],
+                             [json.loads(line)["method"] for line in sent.splitlines()])
+            with patch.object(bridge, "_read_codex_limits", return_value={"rateLimits": limits}) as read:
+                self.assertEqual(group, bridge._fetch_codex_cli_quota_group(force=True))
+                read.assert_called_once()
+
+    def test_codex_unavailable(self):
+        bridge = self.bridge
+        with patch.object(bridge, "_codex_executable", return_value=None):
+            self.assertIsNone(bridge._fetch_codex_cli_quota_group(force=True))
+        with patch.object(bridge, "_codex_executable", return_value="codex"), \
+                patch.object(bridge, "_read_codex_limits", side_effect=[None, OSError(), queue.Empty()]):
+            for _ in range(3):
+                self.assertIsNone(bridge._fetch_codex_cli_quota_group(force=True))
 
     def poll(self, *snapshots):
         """Drive the real poll loop, including the four idle ticks and final fetch."""

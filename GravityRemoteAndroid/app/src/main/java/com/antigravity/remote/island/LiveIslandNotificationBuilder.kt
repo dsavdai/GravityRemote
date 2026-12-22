@@ -14,6 +14,7 @@ import com.antigravity.remote.R
 
 internal class LiveIslandNotificationBuilder(private val context: Context) {
     companion object {
+        const val COMPLETION_CHANNEL = "live_island_completed"
         const val CHANNEL = "live_island"
         const val OPEN = "com.antigravity.remote.OPEN_ISLAND"
         const val DISCONNECT = "com.antigravity.remote.DISCONNECT_ISLAND"
@@ -25,12 +26,16 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
         val channel = NotificationChannel(CHANNEL, "灵动岛实时通知", NotificationManager.IMPORTANCE_DEFAULT)
         channel.setSound(null, null)
         channel.enableVibration(false)
-        context.getSystemService(NotificationManager::class.java)!!.createNotificationChannel(channel)
+        val manager = context.getSystemService(NotificationManager::class.java)!!
+        manager.createNotificationChannel(channel)
+        manager.createNotificationChannel(NotificationChannel(
+            COMPLETION_CHANNEL, "灵动岛任务完成", NotificationManager.IMPORTANCE_HIGH
+        ))
     }
 
     fun build(content: IslandContent): Notification {
         // ColorOS favors ProgressStyle for active tasks. Keep BigText as a safe fallback.
-        if (Build.VERSION.SDK_INT >= 36 && content != IslandContent.completed) {
+        if (Build.VERSION.SDK_INT >= 36 && !content.isCompleted) {
             val candidate = runCatching { buildTemplate(content, progress = true) }.getOrNull()
             if (candidate != null) {
                 if (candidate.hasPromotableCharacteristics()) return candidate
@@ -44,22 +49,29 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
     }
 
     private fun buildTemplate(content: IslandContent, progress: Boolean): Notification {
-        val open = PendingIntent.getActivity(context, 0,
+        val open = PendingIntent.getActivity(context, content.conversationId.hashCode(),
             Intent(context, MainActivity::class.java).setAction(OPEN)
+                .putExtra(com.antigravity.remote.push.TaskAlertNotifier.ID, content.conversationId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), FLAGS)
         val stop = PendingIntent.getService(context, 1,
             Intent(context, LiveIslandService::class.java).setAction(DISCONNECT), FLAGS)
-        val builder = Notification.Builder(context, CHANNEL)
+        val builder = Notification.Builder(context, if (content.isCompleted) COMPLETION_CHANNEL else CHANNEL)
             .setSmallIcon(R.drawable.ic_live_island)
             .setLargeIcon(Icon.createWithResource(context, R.drawable.antigravity_logo))
             .setContentTitle(content.title)
             .setContentText(content.body)
             .setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!content.isCompleted)
             .setShowWhen(false)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(
+        if (content.conversationId != null) {
+            builder.addAction(Notification.Action.Builder(
+                Icon.createWithResource(context, R.drawable.ic_live_island),
+                if (content.waiting) "去确认" else "前往对话", open
+            ).build())
+        }
+        if (!content.isCompleted) builder.addAction(Notification.Action.Builder(
                 Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel),
                 "断开连接", stop
             ).build())

@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
@@ -480,6 +481,7 @@ fun SlashCommandDeck(
 private fun slashIcon(key: String): ImageVector = when (key) {
     "plan" -> Icons.AutoMirrored.Rounded.FormatListBulleted
     "goal" -> Icons.Rounded.Flag
+    "btw" -> Icons.Rounded.QuestionAnswer
     "boost" -> Icons.Rounded.AutoAwesome
     "grill" -> Icons.Rounded.ChatBubbleOutline
     "schedule" -> Icons.Rounded.Schedule

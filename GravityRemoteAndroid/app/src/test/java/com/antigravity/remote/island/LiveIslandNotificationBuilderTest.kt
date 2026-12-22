@@ -17,8 +17,8 @@ class LiveIslandNotificationBuilderTest {
     fun appIdentityAndVersionMatchRelease() {
         val context = RuntimeEnvironment.getApplication()
         assertEquals("Remote", context.getString(R.string.app_name))
-        assertEquals(9, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.0", BuildConfig.VERSION_NAME)
+        assertEquals(10, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.1", BuildConfig.VERSION_NAME)
     }
 
     // The platform exposes custom RemoteViews only through these legacy fields.
@@ -67,10 +67,40 @@ class LiveIslandNotificationBuilderTest {
         assertEquals("待确认", waiting.shortCriticalText)
         assertEquals(Notification.ProgressStyle::class.java.name, waiting.extras.getString(Notification.EXTRA_TEMPLATE))
 
-        val completed = builder.build(IslandContent.completed)
+        assertEquals("去确认", waiting.actions.first().title.toString())
+        val done = IslandContent.completed(IslandTask("42", "任务标题"))
+        val completed = builder.build(done)
+        assertEquals("任务标题", completed.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("前往对话", completed.actions.single().title.toString())
+        val action = completed.actions.single().actionIntent
+        assertEquals(completed.contentIntent, action)
+        val intent = org.robolectric.Shadows.shadowOf(action).savedIntent
+        assertEquals("42", intent.getStringExtra(com.antigravity.remote.push.TaskAlertNotifier.ID))
+        assertEquals(LiveIslandNotificationBuilder.OPEN, intent.action)
+        assertEquals(LiveIslandNotificationBuilder.COMPLETION_CHANNEL, completed.channelId)
+        assertEquals(0, completed.flags and Notification.FLAG_ONLY_ALERT_ONCE)
         assertEquals("已完成", completed.shortCriticalText)
         assertEquals(Notification.BigTextStyle::class.java.name, completed.extras.getString(Notification.EXTRA_TEMPLATE))
-        assertEquals(IslandContent.completed.body, completed.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+        assertEquals(done.body, completed.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+    }
+
+    @Test @Config(sdk = [36])
+    fun completionExpiresOrDismissesOnOpen() = kotlinx.coroutines.test.runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val controller = LiveIslandController(context, com.antigravity.remote.state.AppState(context), this)
+        val active = LiveIslandController.Input("host", listOf(IslandTask("42", "任务")), true, true, false)
+        val idle = active.copy(tasks = emptyList())
+        controller.update(active)
+        controller.update(idle)
+        assertEquals(IslandContent.completed(active.tasks.single()), controller.content.value)
+        controller.dismissCompletion("42")
+        assertNull(controller.content.value)
+        controller.update(active)
+        controller.update(idle)
+        kotlinx.coroutines.delay(14_999)
+        assertTrue(controller.content.value!!.isCompleted)
+        kotlinx.coroutines.delay(2)
+        assertNull(controller.content.value)
     }
 
     @Test @Config(sdk = [33])

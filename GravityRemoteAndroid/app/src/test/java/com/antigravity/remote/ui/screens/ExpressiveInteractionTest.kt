@@ -84,9 +84,38 @@ class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun roundElevenVersion() {
-        assertEquals(9, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.0", BuildConfig.VERSION_NAME)
+    fun overviewShowsAllPoolsAndRefreshes() {
+        var calls = 0
+        val names = listOf("Gemini", "Claude", "Codex CLI")
+        val window = com.antigravity.remote.model.StudioQuotaWindow(available = true, remaining = 0.75)
+        compose.setContent {
+            QuotaQuickStrip(false, { calls++ }, names.map {
+                com.antigravity.remote.model.StudioQuotaGroup(it, it, it, fiveHour = window, weekly = window)
+            }, onTap = {})
+        }
+        names.forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed() }
+        compose.onNodeWithContentDescription("实时刷新配额").performClick()
+        compose.runOnIdle { assertEquals(1, calls) }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w600dp-h780dp")
+    fun btwInsertsTrailingSpaceAndClosesMenu() {
+        var draft = ""
+        compose.setContent {
+            Composer(AntigravityModel.GEMINI_4_CARBON, 0.43, onTextChange = { draft = it })
+        }
+        compose.onNodeWithContentDescription("打开指令菜单").performClick()
+        compose.onNodeWithText("顺便一问").assertIsDisplayed()
+        compose.onNodeWithText("/btw").performClick()
+        compose.onNodeWithText("/btw").assertDoesNotExist()
+        compose.runOnIdle { assertEquals("/btw ", draft) }
+    }
+
+    @Test
+    fun roundTwelveVersion() {
+        assertEquals(10, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.1", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -280,12 +309,13 @@ class ExpressiveInteractionTest {
         modifier: Modifier = Modifier,
         height: (Dp) -> Unit = {},
         text: String = "",
+        onTextChange: (String) -> Unit = {},
         attachments: List<PendingComposerAttachment> = emptyList(),
         onAttachmentsChange: (List<PendingComposerAttachment>) -> Unit = {}
     ) {
         MorphingComposerBar(
             modifier = modifier, onComposerCardHeightChanged = height, attachments = attachments,
-            text = text, onTextChange = {}, placeholder = "消息", isStreaming = false,
+            text = text, onTextChange = onTextChange, placeholder = "消息", isStreaming = false,
             selectedModel = model, onSelectModel = {},
             selectedEffort = ThinkingEffortLevel.MEDIUM, onSelectEffort = {},
             selectedOrchestratorPlanner = OrchestratorPlannerModel.NEON, onSelectOrchestratorPlanner = {},

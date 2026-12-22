@@ -32,7 +32,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,15 +49,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.antigravity.remote.model.RemoteConversation
+import com.antigravity.remote.SecondaryRouteActivity
 import com.antigravity.remote.state.AppState
 import com.antigravity.remote.state.MainTab
 import com.antigravity.remote.ui.components.FloatingMaterialNavBar
 import com.antigravity.remote.ui.screens.ConversationsScreen
-import com.antigravity.remote.ui.screens.NativeChatScreen
-import com.antigravity.remote.ui.screens.NewChatScreen
-import com.antigravity.remote.ui.screens.ProjectDetailScreen
-import com.antigravity.remote.ui.screens.RunningConversationsScreen
 import com.antigravity.remote.ui.screens.SettingsScreen
 import com.antigravity.remote.ui.screens.WorkspaceScreen
 import com.antigravity.remote.ui.theme.ExpressiveMotion
@@ -66,52 +62,15 @@ import com.antigravity.remote.ui.theme.SemanticGreen
 import com.antigravity.remote.ui.theme.SemanticRed
 
 @Composable
-fun RootAppScreen(
-    appState: AppState, openIsland: Boolean, taskConversation: String? = null,
-    onNotificationOpened: () -> Unit
-) {
+internal fun AppFrame(appState: AppState, content: @Composable () -> Unit) {
     val tokens = LocalSurfaceTokens.current
-    val stack = rememberPageStack()
-    LaunchedEffect(openIsland, taskConversation) {
-        if (openIsland || taskConversation != null) {
-            val id = taskConversation ?: appState.island.content.value?.conversationId
-            stack.resetTo(id?.let { AppRoute.Chat(it) } ?: AppRoute.Running)
-            onNotificationOpened()
-        }
-    }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(tokens.canvasBackground)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
-        PredictiveBackStack(stack) { entry, front, back ->
-            val push: (AppRoute) -> Unit = { if (stack.top == entry) stack.push(it) }
-            val openChat: (RemoteConversation) -> Unit = { push(AppRoute.Chat(it.id)) }
-            when (val route = entry.route) {
-                AppRoute.Main -> MainPage(appState, front, push)
-                AppRoute.Running -> RunningConversationsScreen(
-                    appState = appState, onBack = back, onOpenConversation = openChat
-                )
-                is AppRoute.NewChat -> NewChatScreen(
-                    appState = appState, initialProjectId = route.projectId, onBack = back,
-                    onCreated = { created ->
-                        if (stack.top == entry) stack.replaceTop(AppRoute.Chat(created.id))
-                    }
-                )
-                is AppRoute.ProjectDetail -> ProjectDetailScreen(
-                    appState = appState, projectId = route.projectId, onBack = back,
-                    onOpenConversation = openChat,
-                    onNewConversation = { push(newChat(it)) }
-                )
-                is AppRoute.Chat -> NativeChatScreen(
-                    appState = appState, conversationId = route.conversationId, onBack = back,
-                    onOpenProject = { push(AppRoute.ProjectDetail(it)) },
-                    onNewConversation = { push(newChat(it)) },
-                    isForeground = front
-                )
-            }
-        }
+        content()
 
         AnimatedVisibility(
             visible = appState.bannerMessage != null,
@@ -164,12 +123,9 @@ fun RootAppScreen(
     }
 }
 
-private fun newChat(projectId: String?) = AppRoute.NewChat(
-    projectId?.trim()?.takeIf { it.isNotEmpty() && it != RemoteConversation.GLOBAL_PROJECT_ID }
-)
-
 @Composable
-private fun MainPage(appState: AppState, front: Boolean, push: (AppRoute) -> Unit) {
+fun RootAppScreen(appState: AppState) {
+    val context = LocalContext.current
     val tokens = LocalSurfaceTokens.current
     val stateHolder = rememberSaveableStateHolder()
     val density = LocalDensity.current
@@ -191,7 +147,7 @@ private fun MainPage(appState: AppState, front: Boolean, push: (AppRoute) -> Uni
 
     Box(Modifier.fillMaxSize()) {
         val tabBack = predictiveBackOverlay(
-            enabled = front && appState.selectedTab != MainTab.WORKSPACE
+            enabled = appState.selectedTab != MainTab.WORKSPACE
         ) { appState.selectedTab = MainTab.WORKSPACE }
         Box(modifier = Modifier.fillMaxSize().then(tabBack)) {
             stateHolder.SaveableStateProvider(key = appState.selectedTab.name) {
@@ -199,19 +155,19 @@ private fun MainPage(appState: AppState, front: Boolean, push: (AppRoute) -> Uni
                     MainTab.WORKSPACE -> WorkspaceScreen(
                         appState = appState,
                         bottomNavClearance = bottomNavContentHeightDp,
-                        onOpenRunningConversations = { push(AppRoute.Running) },
-                        onNavigateToConversation = { conv -> push(AppRoute.Chat(conv.id)) }
+                        onOpenRunningConversations = { context.startActivity(SecondaryRouteActivity.runningIntent(context)) },
+                        onNavigateToConversation = { conv -> context.startActivity(SecondaryRouteActivity.chatIntent(context, conv.id)) }
                     )
 
                     MainTab.CONVERSATIONS -> ConversationsScreen(
                         appState = appState,
                         bottomClearance = if (showBottomBar) bottomNavContentHeightDp else 0.dp,
-                        onOpenConversation = { conv -> push(AppRoute.Chat(conv.id)) },
+                        onOpenConversation = { conv -> context.startActivity(SecondaryRouteActivity.chatIntent(context, conv.id)) },
                         onOpenProjectDetail = { projectId ->
-                            push(AppRoute.ProjectDetail(projectId))
+                            context.startActivity(SecondaryRouteActivity.projectDetailIntent(context, projectId))
                         },
                         onNewConversation = { projectId ->
-                            push(newChat(projectId))
+                            context.startActivity(SecondaryRouteActivity.newChatIntent(context, projectId))
                         }
                     )
 

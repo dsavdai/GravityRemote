@@ -17,7 +17,7 @@ class GitHubUpdateCheckerTest {
             """[
                 {"tag_name":"md3-v9.0.0","draft":true},
                 {"tag_name":"v8.0.0","target_commitish":"main"},
-                {"tag_name":"md3-v1.2.4-abcdef0","target_commitish":"feat/md3-expressive",
+                {"tag_name":"md3-v1.3.0-abcdef0","target_commitish":"feat/md3-expressive",
                  "prerelease":true,"body":"更新说明","assets":[
                     {"browser_download_url":"https://example.org/ordinary.apk"},
                     {"name":"MD3.zip","browser_download_url":"https://example.org/MD3.zip"},
@@ -25,7 +25,7 @@ class GitHubUpdateCheckerTest {
                  ]}
             ]""", "1.2.3"
         )
-        assertEquals("发现新版本 v1.2.4", result.title)
+        assertEquals("发现新版本 v1.3.0", result.title)
         assertEquals("更新说明", result.message)
         assertEquals("https://example.org/download.apk", result.downloadUrl)
     }
@@ -47,9 +47,9 @@ class GitHubUpdateCheckerTest {
 
     @Test
     fun equalAndNewerLocalVersionsAreCurrentEvenWithNumericBuildSuffix() {
-        for (current in listOf("1.2.4", "1.2.5")) {
+        for (current in listOf("1.3.0", "1.3.1")) {
             val result = parseBranchReleaseUpdate(
-                """[{"tag_name":"MD3-v1.2.4-206851f","target_commitish":"abcdef0"}]""", current
+                """[{"tag_name":"MD3-v1.3.0-206851f","target_commitish":"abcdef0"}]""", current
             )
             assertEquals("已是最新版本", result.title)
             assertEquals("当前版本 v$current（dsavdai/GravityRemote · feat/md3-expressive）", result.message)

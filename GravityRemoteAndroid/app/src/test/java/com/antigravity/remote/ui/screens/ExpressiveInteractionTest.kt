@@ -85,13 +85,13 @@ class ExpressiveInteractionTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun roundTenVersion() {
-        assertEquals(8, BuildConfig.VERSION_CODE)
-        assertEquals("1.2.4", BuildConfig.VERSION_NAME)
+    fun roundElevenVersion() {
+        assertEquals(9, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.0", BuildConfig.VERSION_NAME)
     }
 
     @Test
-    fun conversationsStayComposedWhileChatTracksCancelsAndCommitsBack() {
+    fun conversationsBackReturnsToWorkspaceAndReleasesDispatcher() {
         lateinit var dispatcher: OnBackPressedDispatcher
         compose.setContent {
             val context = LocalContext.current
@@ -114,40 +114,9 @@ class ExpressiveInteractionTest {
             }
             dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             AntigravityTheme(AppAppearanceMode.LIGHT, dynamicColor = false) {
-                RootAppScreen(state, openIsland = false) {}
+                RootAppScreen(state)
             }
         }
-        compose.onAllNodesWithText("Motion test")[0].performClick()
-        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
-        fun pageHeight() = compose.onNodeWithTag("foregroundPage").fetchSemanticsNode().boundsInRoot.height
-        fun underHeight() = compose.onNodeWithTag("underlayPage").fetchSemanticsNode().boundsInRoot.height
-        val height = pageHeight()
-        fun drag() {
-            compose.runOnIdle {
-                dispatcher.dispatchOnBackStarted(BackEventCompat(360f, 40f, 0f, BackEventCompat.EDGE_RIGHT))
-                dispatcher.dispatchOnBackProgressed(BackEventCompat(210f, 40f, 0.5f, BackEventCompat.EDGE_RIGHT))
-            }
-        }
-        compose.onNodeWithContentDescription("搜索会话").assertExists()
-        compose.onNodeWithContentDescription("打开指令菜单").performClick()
-        compose.onNodeWithContentDescription("关闭指令菜单").assertExists()
-        drag()
-        assertEquals(height, pageHeight(), 2f)
-        compose.runOnIdle { dispatcher.onBackPressed() }
-        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
-
-        drag()
-        compose.onNodeWithContentDescription("搜索会话").assertExists()
-        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
-        assertEquals(height * 0.94f, pageHeight(), 2f)
-        assertEquals(height * 0.97f, underHeight(), 2f)
-        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
-        compose.onNodeWithContentDescription("打开指令菜单").assertIsDisplayed()
-        assertEquals(height, pageHeight(), 2f)
-        drag()
-        compose.runOnIdle { dispatcher.onBackPressed() }
-        compose.onNodeWithContentDescription("搜索会话").assertIsDisplayed()
-        compose.onNodeWithContentDescription("打开指令菜单").assertDoesNotExist()
         compose.onAllNodesWithText("Motion test")[0].assertIsDisplayed()
         compose.runOnIdle { dispatcher.onBackPressed() }
         compose.runOnIdle { assertTrue(!dispatcher.hasEnabledCallbacks()) }

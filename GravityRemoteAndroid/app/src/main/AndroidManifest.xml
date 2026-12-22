@@ -37,6 +37,12 @@
             android:foregroundServiceType="dataSync" />
 
         <activity
+            android:name=".SecondaryRouteActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AntigravityRemote"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"

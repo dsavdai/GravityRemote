@@ -1249,10 +1249,9 @@ def clean_model_display(raw: str, model_map: dict[str, str]) -> str:
     if not raw:
         return "Gemini"
     s = str(raw).strip()
-    if s in model_map:
-        return model_map[s]
-    if s.lower() in model_map:
-        return model_map[s.lower()]
+    mapped = model_map.get(s) or model_map.get(s.lower())
+    if mapped:
+        return HELIUM_TITLE if _helium_id(mapped) else mapped
     return pretty_model_name(s)
 
 
@@ -4565,7 +4564,9 @@ def detect_conversation_active_model(
 
     req_mid, req_eff, req_planner = _normalize_raw_model_to_app_id(latest_req_raw, mmap)
     mixed_orch = saw_hydrogen and bool(seen_planners)
-    if req_mid == "orchestrator" or plan_tool_seen or mixed_orch or has_plan_execute_cfg:
+    # Earlier planner/executor steps must not override a later standalone Helium turn.
+    active_mid = req_mid or _normalize_raw_model_to_app_id(latest_gen_raw, mmap)[0]
+    if active_mid != HELIUM_ID and (req_mid == "orchestrator" or plan_tool_seen or mixed_orch or has_plan_execute_cfg):
         planner = req_planner
         detected_eff: str | None = req_eff if req_mid == "orchestrator" else None
 
@@ -4628,6 +4629,8 @@ def _orchestrator_step_label(model_raw: str | None, mmap: dict[str, str]) -> str
     if not model_raw:
         return "编排器"
     mid, _, planner = _normalize_raw_model_to_app_id(model_raw, mmap)
+    if mid == HELIUM_ID:
+        return HELIUM_TITLE
     if mid == "gemini-4-hydrogen":
         return "编排器 · 1H"
     if mid == "gemini-4-neon" or planner == "neon":
@@ -8218,7 +8221,7 @@ class ConversationTelemetryEngine:
                 "estimatedAfterCompaction": post_compaction_pending,
             }
 
-        if saw_orchestrator or (saw_hydrogen and seen_planners):
+        if latest_model_label != HELIUM_TITLE and (saw_orchestrator or (saw_hydrogen and seen_planners)):
             planner = seen_planners[-1] if seen_planners else "neon"
             resolved_model_label = f"Orchestrator ({planner.capitalize()})"
         else:

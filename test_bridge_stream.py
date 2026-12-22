@@ -97,6 +97,15 @@ class StreamTests:
                 self.assertEqual("gemini-4-helium", active["activeModel"])
                 self.assertEqual("Gemini 4 Helium", active["activeModelLabel"])
                 self.assertEqual(level, active["activeEffort"])
+            mixed = [
+                {"metadata": {"generatorModel": "gemini-4-neon-high"}},
+                {"metadata": {"generatorModel": "gemini-4-hydrogen-high"}},
+                {"metadata": {"requestedModel": {"model": "gemini-helium-low"}}},
+            ]
+            active = b.detect_conversation_active_model(mixed)
+            self.assertEqual("gemini-4-helium", active["activeModel"])
+            self.assertEqual("low", active["activeEffort"])
+            self.assertEqual("Gemini 4 Helium", b._orchestrator_step_label("gemini-helium-low", {}))
             configs[-1]["disabled"] = True
             studio._update_model_catalog_from_user_status(status)
             send.reset_mock()

@@ -1181,6 +1181,13 @@ private val modelWords = Regex(
     RegexOption.IGNORE_CASE
 )
 
+private fun studioModelTitle(raw: String): String {
+    if (AntigravityModel.fromRaw(raw) == AntigravityModel.GEMINI_4_HELIUM) {
+        return AntigravityModel.GEMINI_4_HELIUM.title
+    }
+    return modelWords.replace(raw) { it.value.lowercase().replaceFirstChar(Char::uppercase) }
+}
+
 @Composable
 internal fun StudioKpiGrid(overview: StudioOverview) {
     val sessionSub = buildList {
@@ -1194,11 +1201,7 @@ internal fun StudioKpiGrid(overview: StudioOverview) {
     } else "仅本地统计"
 
     val rawModel = overview.favoriteModel?.trim().orEmpty().ifBlank { "—" }
-    val favModel = if (AntigravityModel.fromRaw(rawModel) == AntigravityModel.GEMINI_4_HELIUM) {
-        AntigravityModel.GEMINI_4_HELIUM.title
-    } else {
-        modelWords.replace(rawModel) { it.value.lowercase().replaceFirstChar(Char::uppercase) }
-    }
+    val favModel = studioModelTitle(rawModel)
     val rowModifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1571,7 +1574,7 @@ private fun ModelBreakdownCard(
                                 .background(swatch)
                         )
                         Text(
-                            text = item.id,
+                            text = studioModelTitle(item.id),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = tokens.primaryText,

@@ -23,25 +23,24 @@ android {
         applicationId = "com.gravityremote.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.2.1"
+        versionCode = 6
+        versionName = "1.2.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     testOptions.unitTests.isIncludeAndroidResources = true
 
-    signingConfigs {
-        create("release") {
-            val storePath = keystoreProps.getProperty("storeFile")
-            if (!storePath.isNullOrBlank()) {
-                storeFile = rootProject.file(storePath)
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
-            }
+    val storePath = System.getenv("ANDROID_KEYSTORE_PATH") ?: keystoreProps.getProperty("storeFile")
+    val fixedSigning = if (!storePath.isNullOrBlank()) {
+        signingConfigs.create("release") {
+            storeFile = rootProject.file(storePath)
+            storeType = if (storePath.endsWith(".p12", ignoreCase = true)) "PKCS12" else "JKS"
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")
         }
-    }
+    } else null
 
     buildTypes {
         release {
@@ -52,13 +51,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            val storePath = keystoreProps.getProperty("storeFile")
-            if (!storePath.isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = fixedSigning
         }
         debug {
             applicationIdSuffix = ".md3"
+            if (fixedSigning != null) signingConfig = fixedSigning
             isMinifyEnabled = false
         }
     }

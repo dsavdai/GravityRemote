@@ -1,7 +1,5 @@
 package com.antigravity.remote.ui.screens
 
-import com.antigravity.remote.ui.conversationBounds
-
 import android.content.ClipData
 import com.antigravity.remote.ui.components.ExpressiveMenuDivider
 import androidx.compose.animation.AnimatedVisibility
@@ -308,7 +306,6 @@ fun NativeChatScreen(
     }
 
     Scaffold(
-        modifier = Modifier.conversationBounds(),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(

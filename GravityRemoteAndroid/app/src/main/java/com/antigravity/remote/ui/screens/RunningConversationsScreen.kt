@@ -1,9 +1,5 @@
 package com.antigravity.remote.ui.screens
 
-import com.antigravity.remote.ui.conversationBounds
-import com.antigravity.remote.ui.CardAnchor
-import com.antigravity.remote.ui.rememberCardClick
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -297,15 +293,13 @@ private fun ActivitySectionCard(
         ) {
             items.forEachIndexed { idx, conv ->
                 key(conv.id) {
-                    val card = remember(conv.id) { CardAnchor(conv.id) }
                     WeChatStyleConversationRow(
                         conversation = conv,
                         projectName = appState.projectDisplayName(conv),
                         needsAttentionOverride = appState.isConversationNeedingAttention(conv),
                         containerColor = tokens.cardSurface,
-                        modifier = Modifier.conversationBounds(card)
-                            .clip(groupedShape(idx == 0, idx == items.lastIndex))
-                            .clickable(onClick = rememberCardClick(card) { onOpenConversation(conv) })
+                        modifier = Modifier.clip(groupedShape(idx == 0, idx == items.lastIndex))
+                            .clickable { onOpenConversation(conv) }
                     )
                 }
             }

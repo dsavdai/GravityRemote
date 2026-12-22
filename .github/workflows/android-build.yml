@@ -28,13 +28,36 @@ jobs:
       - name: Install Android 36 with the runner SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Decode fixed Android keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+          umask 077
+          store="$RUNNER_TEMP/gravityremote-md3.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$store"
+          keytool -exportcert -keystore "$store" -storetype PKCS12 \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" \
+            | tee "$RUNNER_TEMP/signer.der" | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/expected-cert.sha256"
       - name: Test and assemble Android APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/gravityremote-md3.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew testDebugUnitTest assembleDebug
       - name: Verify signature and application ID
         run: |
+          set -euo pipefail
           tools="$ANDROID_HOME/build-tools/35.0.0"
           apk="app/build/outputs/apk/debug/app-debug.apk"
-          "$tools/apksigner" verify "$apk"
+          "$tools/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/signer.txt"
+          grep -Fxi "Signer #1 certificate SHA-256 digest: $(cat "$RUNNER_TEMP/expected-cert.sha256")" "$RUNNER_TEMP/signer.txt"
+          openssl x509 -inform DER -in "$RUNNER_TEMP/signer.der" -pubkey -noout |
+            openssl pkey -pubin -outform DER | openssl dgst -sha256 | sed 's/^.*= /Signer public key SHA-256: /'
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.gravityremote.app.md3'" "$RUNNER_TEMP/badging.txt"
           mv "$apk" GravityRemote-Android-MD3.apk

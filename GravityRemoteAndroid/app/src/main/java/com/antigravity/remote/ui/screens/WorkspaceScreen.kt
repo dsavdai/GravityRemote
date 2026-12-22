@@ -1,9 +1,5 @@
 package com.antigravity.remote.ui.screens
 
-import com.antigravity.remote.ui.conversationBounds
-import com.antigravity.remote.ui.CardAnchor
-import com.antigravity.remote.ui.rememberCardOpen
-
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import com.antigravity.remote.ui.components.ExpressiveMenuDivider
@@ -212,9 +208,6 @@ fun WorkspaceScreen(
         else appState.projectDisplayName(pid)
     }
 
-    val quickCard = remember { CardAnchor("workspace_quick_chat") }
-    val openQuickChat = rememberCardOpen(quickCard, onNavigateToConversation)
-
     fun launchQuickConversation() {
         val prompt = quickPromptText.trim()
         val files = quickAttachments
@@ -235,7 +228,7 @@ fun WorkspaceScreen(
             )
             isCreatingQuickChat = false
             if (created != null) {
-                openQuickChat(created)
+                onNavigateToConversation(created)
             } else {
                 // 失败时恢复草稿和附件防止内容丢失
                 if (quickPromptText.isEmpty()) quickPromptText = prompt
@@ -384,7 +377,6 @@ fun WorkspaceScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(composerBottomInsets)
-                    .conversationBounds(quickCard)
             ) {
                 MorphingComposerBar(
                     text = quickPromptText,

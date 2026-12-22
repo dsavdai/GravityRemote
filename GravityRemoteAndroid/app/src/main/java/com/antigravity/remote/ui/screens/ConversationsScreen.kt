@@ -1,9 +1,5 @@
 package com.antigravity.remote.ui.screens
 
-import com.antigravity.remote.ui.conversationBounds
-import com.antigravity.remote.ui.CardAnchor
-import com.antigravity.remote.ui.rememberCardClick
-
 import com.antigravity.remote.ui.components.MenuPressAnchor
 import com.antigravity.remote.ui.components.PressMenu
 import com.antigravity.remote.ui.components.predictiveBackOverlay
@@ -1507,7 +1503,6 @@ internal fun SwipeableConversationItem(
     val tokens = LocalSurfaceTokens.current
     val scope = rememberCoroutineScope()
     val anchor = remember(conv.id) { MenuPressAnchor() }
-    val card = remember(section, conv.id) { CardAnchor(conv.id) }
     val rowKey = ConversationMenuKey(section, conv.id)
     val latestConv by rememberUpdatedState(conv)
     val dismissState = rememberSwipeToDismissBoxState()
@@ -1572,8 +1567,8 @@ internal fun SwipeableConversationItem(
                 showProjectBadge = showProjectBadge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 isRunningOverride = conv.runState.isActive || appState.isStreaming(conv.id),
-                modifier = anchor.observer.conversationBounds(card).combinedClickable(
-                    onClick = rememberCardClick(card, onOpenConversation),
+                modifier = anchor.observer.combinedClickable(
+                    onClick = onOpenConversation,
                     onLongClickLabel = "会话选项",
                     onLongClick = { menu.menuTargetKey = rowKey }
                 )

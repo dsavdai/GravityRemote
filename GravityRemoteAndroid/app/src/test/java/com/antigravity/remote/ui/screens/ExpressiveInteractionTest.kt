@@ -62,7 +62,9 @@ import com.antigravity.remote.model.RemoteConversation
 import com.antigravity.remote.model.StudioOverview
 import com.antigravity.remote.model.SurfaceMaterialPreference
 import com.antigravity.remote.model.ThinkingEffortLevel
+import com.antigravity.remote.model.HostProfile
 import com.antigravity.remote.state.AppState
+import com.antigravity.remote.state.MainTab
 import com.antigravity.remote.ui.components.ExpressiveMenuItem
 import com.antigravity.remote.ui.components.MorphingComposerBar
 import com.antigravity.remote.ui.components.PredictiveBackFullscreenDialog
@@ -95,15 +97,19 @@ class ExpressiveInteractionTest {
             val context = LocalContext.current
             val state = remember {
                 AppState(context.applicationContext).apply {
-                    selectedTab = com.antigravity.remote.state.MainTab.CONVERSATIONS
-                    // Seed the offline repository without pairing a bridge.
-                    val field = AppState::class.java.getDeclaredField("conversations\$delegate")
-                    field.isAccessible = true
-                    @Suppress("UNCHECKED_CAST")
-                    val rows = field.get(this) as androidx.compose.runtime.MutableState<List<RemoteConversation>>
-                    rows.value = listOf(RemoteConversation("card", state = ConversationState(
+                    selectedTab = MainTab.CONVERSATIONS
+                    // The list requires a selected host, but a blank URL keeps this fixture offline.
+                    fun <T> seed(name: String, value: T) {
+                        val field = AppState::class.java.getDeclaredField("${name}\$delegate")
+                        field.isAccessible = true
+                        @Suppress("UNCHECKED_CAST")
+                        val state = field.get(this) as androidx.compose.runtime.MutableState<T>
+                        state.value = value
+                    }
+                    seed("hosts", listOf(HostProfile(name = "Offline", baseURLString = "")))
+                    seed("conversations", listOf(RemoteConversation("card", state = ConversationState(
                         summary = "Motion test", runState = ConversationRunState.RUNNING
-                    )))
+                    ))))
                 }
             }
             dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher

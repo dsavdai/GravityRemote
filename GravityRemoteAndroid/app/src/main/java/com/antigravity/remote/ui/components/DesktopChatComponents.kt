@@ -231,7 +231,8 @@ fun DesktopTurnView(
     onOpenMedia: (String, String?) -> Unit,
     onOpenSubagent: (String, String) -> Unit,
     onRetryUserMessage: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    alwaysExpandThinking: Boolean = false
 ) {
     when (message.role) {
         ChatRole.SYSTEM -> {
@@ -257,6 +258,7 @@ fun DesktopTurnView(
 
         ChatRole.ASSISTANT -> {
             DesktopAssistantTurnView(
+                alwaysExpandThinking = alwaysExpandThinking,
                 message = message,
                 isConversationRunning = isConversationRunning,
                 showCodeLineNumbers = showCodeLineNumbers,
@@ -854,7 +856,8 @@ fun DesktopAssistantTurnView(
     onOpenStepDiff: (ToolCallItem) -> Unit,
     onOpenMedia: (String, String?) -> Unit,
     onOpenSubagent: (String, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    alwaysExpandThinking: Boolean = false
 ) {
     val tokens = LocalSurfaceTokens.current
     val isLive = message.isStreaming || isConversationRunning
@@ -1157,6 +1160,7 @@ fun DesktopAssistantTurnView(
                         val activeThinkingId = (pulseTarget as? ActivePulseTarget.Thinking)
                             ?.takeIf { it.workGroupId == block.id }?.segmentId
                         WorkedForCollapsibleView(
+                            alwaysExpandThinking = alwaysExpandThinking,
                             groupId = "${message.id}-${block.id}",
                             segments = block.segments,
                             workedDurationMs = groupDurationMs,
@@ -1270,6 +1274,7 @@ private sealed interface ProcessRenderItem {
 
 @Composable
 private fun WorkedForCollapsibleView(
+    alwaysExpandThinking: Boolean = false,
     groupId: String,
     segments: List<ChatTimelineSegment>,
     workedDurationMs: Int?,
@@ -1383,6 +1388,7 @@ private fun WorkedForCollapsibleView(
                         when (item) {
                             is ProcessRenderItem.Thinking -> {
                                 CollapsibleThinkingBlock(
+                                    alwaysExpandThinking = alwaysExpandThinking,
                                     segment = item.seg,
                                     parentStreaming = isStreaming,
                                     allowPulse = activeThinkingPulseId == item.seg.id,
@@ -1414,6 +1420,7 @@ private fun WorkedForCollapsibleView(
 
 @Composable
 private fun CollapsibleThinkingBlock(
+    alwaysExpandThinking: Boolean = false,
     segment: ChatTimelineSegment,
     parentStreaming: Boolean,
     allowPulse: Boolean,
@@ -1425,7 +1432,7 @@ private fun CollapsibleThinkingBlock(
 ) {
     val tokens = LocalSurfaceTokens.current
     val isActive = segment.isActive == true && parentStreaming
-    var expanded by remember(segment.id) { mutableStateOf(false) }
+    var expanded by remember(segment.id, alwaysExpandThinking) { mutableStateOf(alwaysExpandThinking) }
     var nowMs by remember(startedAtMs) { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(isActive, startedAtMs) {

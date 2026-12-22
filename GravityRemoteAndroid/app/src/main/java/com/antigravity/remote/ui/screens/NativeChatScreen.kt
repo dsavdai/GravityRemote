@@ -635,6 +635,7 @@ fun NativeChatScreen(
                                         DesktopTimeSeparatorRow(epochMs = msg.createdAt)
                                     }
                                     DesktopTurnView(
+                                        alwaysExpandThinking = appState.preferences.alwaysExpandThinking,
                                         message = msg,
                                         conversationId = conversationId,
                                         isConversationRunning = isConversationBusy && msg.id == activeStreamingMessageId,

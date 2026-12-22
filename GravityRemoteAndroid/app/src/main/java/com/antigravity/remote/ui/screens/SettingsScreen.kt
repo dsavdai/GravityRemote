@@ -443,6 +443,16 @@ fun SettingsScreen(appState: AppState, bottomClearance: Dp = 88.dp) {
                 )
 
                 SettingsToggleRow(
+                    title = "默认常驻推理模式",
+                    checked = prefs.alwaysExpandThinking,
+                    onCheckedChange = { checked ->
+                        appState.updatePreferences {
+                            it.copy(alwaysExpandThinking = checked, autoCollapseThinkingAfterDone = !checked)
+                        }
+                    }
+                )
+
+                SettingsToggleRow(
                     title = "显示配额状态徽标",
                     checked = prefs.showQuotaPaceBadges,
                     onCheckedChange = { checked -> appState.updatePreferences { it.copy(showQuotaPaceBadges = checked) } }

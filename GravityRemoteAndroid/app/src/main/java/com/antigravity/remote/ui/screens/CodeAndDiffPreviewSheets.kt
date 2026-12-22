@@ -1142,6 +1142,7 @@ fun SubagentSessionSheet(
                     ) {
                         itemsIndexed(messages, key = { idx, m -> "${m.id}#$idx" }) { _, msg ->
                             DesktopTurnView(
+                                alwaysExpandThinking = appState.preferences.alwaysExpandThinking,
                                 message = msg,
                                 conversationId = current.conversationId,
                                 isConversationRunning = false,

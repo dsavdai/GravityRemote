@@ -135,9 +135,9 @@ class ExpressiveInteractionTest {
     }
 
     @Test
-    fun roundTwelveVersion() {
-        assertEquals(15, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.6", BuildConfig.VERSION_NAME)
+    fun roundEighteenVersion() {
+        assertEquals(16, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.7", BuildConfig.VERSION_NAME)
     }
 
     @Test

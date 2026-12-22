@@ -5,6 +5,8 @@ import com.antigravity.remote.model.AppPreferences
 import com.antigravity.remote.model.ConversationFilterTab
 import com.antigravity.remote.model.ConversationProjectScope
 import com.antigravity.remote.model.ThreadListViewMode
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,6 +17,33 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ConversationPreferencesTest {
+    @Test
+    fun thinkingDefaultsAndLegacyJson() {
+        assertEquals(false, AppPreferences().alwaysExpandThinking)
+        val legacy = Json.decodeFromString<AppPreferences>("""{"autoCollapseThinkingAfterDone":false}""")
+        assertEquals(false, legacy.alwaysExpandThinking)
+        assertEquals(false, legacy.autoCollapseThinkingAfterDone)
+
+        val enabled = legacy.copy(alwaysExpandThinking = true)
+        val json = Json.encodeToString(enabled)
+        assertEquals(enabled, Json.decodeFromString<AppPreferences>(json))
+    }
+
+    @Test
+    fun updatePreferencesPersistsThinkingModeInBothDirections() {
+        val context: Application = RuntimeEnvironment.getApplication()
+        val state = AppState(context)
+        for (checked in listOf(true, false)) {
+            state.updatePreferences {
+                it.copy(alwaysExpandThinking = checked, autoCollapseThinkingAfterDone = !checked)
+            }
+            assertEquals(checked, state.preferences.alwaysExpandThinking)
+            val restored = AppState(context).preferences
+            assertEquals(checked, restored.alwaysExpandThinking)
+            assertEquals(!checked, restored.autoCollapseThinkingAfterDone)
+        }
+    }
+
     @Test
     fun stateRestoresAllListChoices() {
         val context: Application = RuntimeEnvironment.getApplication()

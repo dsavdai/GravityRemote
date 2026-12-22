@@ -373,6 +373,7 @@ data class AppPreferences(
     val liveIslandEnabled: Boolean = true,
     val showCodeLineNumbers: Boolean = true,
     val showQuotaPaceBadges: Boolean = true,
+    val alwaysExpandThinking: Boolean = false,
     val autoCollapseThinkingAfterDone: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     val weeklyQuotaPlanRaw: String = WeeklyQuotaPlan.ULTRA.rawValue,

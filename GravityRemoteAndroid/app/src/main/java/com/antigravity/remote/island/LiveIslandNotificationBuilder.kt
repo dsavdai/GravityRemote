@@ -57,38 +57,19 @@ internal class LiveIslandNotificationBuilder(private val context: Context) {
                 .putExtra(TaskAlertNotifier.ID, content.conversationId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), FLAGS)
 
-    fun buildCompletionPopup(content: IslandContent): Notification {
-        val open = openIntent(content)
-        val popup = NotificationCompat.Builder(context, COMPLETION_CHANNEL)
-            .setSmallIcon(R.drawable.ic_live_island)
-            .setContentTitle(content.title)
-            .setContentText(content.body)
-            .setContentIntent(open)
-            .addAction(NotificationCompat.Action.Builder(R.drawable.ic_live_island, "前往对话", open).build())
-            .setOngoing(false)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(false)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setTimeoutAfter(COMPLETION_TIMEOUT)
-            .build()
-        return Notification.Builder.recoverBuilder(context, popup)
-            .setLargeIcon(Icon.createWithResource(context, R.drawable.antigravity_logo))
-            .build()
-    }
-
     private fun buildTemplate(content: IslandContent, progress: Boolean): Notification {
         val open = openIntent(content)
-        val base = NotificationCompat.Builder(context, CHANNEL)
+        val channel = if (content.isCompleted) COMPLETION_CHANNEL else CHANNEL
+        val base = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_live_island)
             .setContentTitle(content.title)
             .setContentText(content.body)
             .setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!content.isCompleted)
             .setShowWhen(false)
             .setOngoing(true)
+        if (content.isCompleted) base.setPriority(NotificationCompat.PRIORITY_HIGH)
         if (content.conversationId != null) {
             base.addAction(NotificationCompat.Action.Builder(
                 R.drawable.ic_live_island,

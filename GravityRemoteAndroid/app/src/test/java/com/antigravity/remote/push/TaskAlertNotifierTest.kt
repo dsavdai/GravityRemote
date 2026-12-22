@@ -3,6 +3,9 @@ package com.antigravity.remote.push
 import android.app.Notification
 import android.app.NotificationManager
 import com.antigravity.remote.MainActivity
+import com.antigravity.remote.island.IslandTask
+import com.antigravity.remote.island.LiveIslandController
+import com.antigravity.remote.state.AppState
 import com.antigravity.remote.model.ConversationState
 import com.antigravity.remote.model.RemoteConversation
 import org.junit.Assert.*
@@ -16,6 +19,24 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class TaskAlertNotifierTest {
+    @Test
+    fun completedBatchStaysSilentForLocalAndDelayedRemoteEvents() = kotlinx.coroutines.test.runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val manager = context.getSystemService(NotificationManager::class.java)!!
+        shadowOf(manager).setNotificationsEnabled(true)
+        val island = LiveIslandController(context, AppState(context), this)
+        val notifier = TaskAlertNotifier(context, { true }, { null }, island::handlesCompletion)
+        val tasks = listOf(IslandTask("chat-a", "A"), IslandTask("chat-b", "B"))
+        val active = LiveIslandController.Input("host", tasks, true, true, false)
+        island.update(active)
+        island.update(active.copy(tasks = emptyList()))
+        assertFalse(notifier.post(event))
+        assertFalse(notifier.post(event.copy(conversationId = "chat-b", eventKey = "second")))
+        island.dismissCompletion("chat-a")
+        assertFalse(notifier.post(event.copy(eventKey = "remote"), remote = true))
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
     private val event = TaskAlert("task_completed", "chat-a", "local", "完成", "查看结果")
 
     @Test

@@ -1,5 +1,6 @@
 package com.antigravity.remote.island
 
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.os.Build
@@ -19,12 +20,16 @@ import kotlinx.coroutines.launch
 class LiveIslandService : Service() {
     internal companion object {
         const val NOTIFICATION_ID = 4201
-        const val COMPLETION_NOTIFICATION_ID = 4202
+        const val COMPLETED_NOTIFICATION_ID = 4203
+
+        fun notificationId(content: IslandContent) =
+            if (content.isCompleted) COMPLETED_NOTIFICATION_ID else NOTIFICATION_ID
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val state by lazy { (application as AntigravityRemoteApplication).appState }
     private val island get() = state.island
+    private val manager by lazy { getSystemService(NotificationManager::class.java)!! }
     private val builder by lazy { LiveIslandNotificationBuilder(this) }
     private var observing = false
 
@@ -43,8 +48,7 @@ class LiveIslandService : Service() {
                         return@collectLatest
                     }
                     try {
-                        val notification = builder.build(content)
-                        startForeground(NOTIFICATION_ID, notification)
+                        val notification = postForeground(content)
                         if (Build.VERSION.SDK_INT >= 36) {
                             island.promotable = notification.hasPromotableCharacteristics()
                         }
@@ -88,8 +92,17 @@ class LiveIslandService : Service() {
         close()
     }
 
-    private fun close() {
+    internal fun postForeground(content: IslandContent): android.app.Notification {
+        val notification = builder.build(content)
+        startForeground(notificationId(content), notification)
+        manager.cancel(if (content.isCompleted) NOTIFICATION_ID else COMPLETED_NOTIFICATION_ID)
+        return notification
+    }
+
+    internal fun close() {
         stopForeground(STOP_FOREGROUND_REMOVE)
+        manager.cancel(NOTIFICATION_ID)
+        manager.cancel(COMPLETED_NOTIFICATION_ID)
         stopSelf()
     }
 

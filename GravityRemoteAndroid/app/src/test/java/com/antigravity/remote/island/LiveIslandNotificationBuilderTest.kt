@@ -17,8 +17,8 @@ class LiveIslandNotificationBuilderTest {
     fun appIdentityAndVersionMatchRelease() {
         val context = RuntimeEnvironment.getApplication()
         assertEquals("Remote", context.getString(R.string.app_name))
-        assertEquals(11, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.2", BuildConfig.VERSION_NAME)
+        assertEquals(12, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.3", BuildConfig.VERSION_NAME)
     }
 
     // The platform exposes custom RemoteViews only through these legacy fields.
@@ -77,7 +77,16 @@ class LiveIslandNotificationBuilderTest {
         val intent = org.robolectric.Shadows.shadowOf(action).savedIntent
         assertEquals("42", intent.getStringExtra(com.antigravity.remote.push.TaskAlertNotifier.ID))
         assertEquals(LiveIslandNotificationBuilder.OPEN, intent.action)
-        assertEquals(LiveIslandNotificationBuilder.CHANNEL, completed.channelId)
+        assertEquals("live_island_completed_v2", completed.channelId)
+        val manager = RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)!!
+        val channel = manager.getNotificationChannel(completed.channelId)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertTrue(channel.shouldVibrate())
+        assertNotNull(channel.sound)
+        assertTrue(completed.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertEquals(0, completed.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        assertEquals(0, completed.flags and Notification.FLAG_AUTO_CANCEL)
+        assertEquals(Notification.PRIORITY_HIGH, completed.priority)
         assertEquals("已完成", completed.shortCriticalText)
         assertTrue(completed.extras.getBoolean(LiveIslandNotificationBuilder.PROMOTE))
         assertEquals(Notification.ProgressStyle::class.java.name, completed.extras.getString(Notification.EXTRA_TEMPLATE))
@@ -86,34 +95,29 @@ class LiveIslandNotificationBuilderTest {
     }
 
     @Test @Config(sdk = [36])
-    fun completionPopupAlertsAndOpensTheSameConversation() {
-        val context = RuntimeEnvironment.getApplication()
-        val popup = LiveIslandNotificationBuilder(context)
-            .buildCompletionPopup(IslandContent.completed(IslandTask("42", "任务")))
-        assertEquals("live_island_completed_v2", popup.channelId)
-        val channel = context.getSystemService(NotificationManager::class.java)!!
-            .getNotificationChannel(popup.channelId)
-        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
-        assertTrue(channel.shouldVibrate())
-        assertNotNull(channel.sound)
-        assertEquals(0, popup.flags and Notification.FLAG_ONGOING_EVENT)
-        assertEquals(0, popup.flags and Notification.FLAG_ONLY_ALERT_ONCE)
-        assertTrue(popup.flags and Notification.FLAG_AUTO_CANCEL != 0)
-        assertEquals(15_000L, popup.timeoutAfter)
-        assertEquals(Notification.VISIBILITY_PUBLIC, popup.visibility)
-        assertEquals(Notification.CATEGORY_STATUS, popup.category)
-        assertEquals(R.drawable.ic_live_island, popup.smallIcon.resId)
-        assertEquals(R.drawable.antigravity_logo, popup.getLargeIcon()!!.resId)
-        val action = popup.actions.single()
-        assertEquals("前往对话", action.title.toString())
-        assertEquals(popup.contentIntent, action.actionIntent)
-        val intent = org.robolectric.Shadows.shadowOf(action.actionIntent).savedIntent
-        assertEquals(LiveIslandNotificationBuilder.OPEN, intent.action)
-        assertEquals("42", intent.getStringExtra(com.antigravity.remote.push.TaskAlertNotifier.ID))
+    fun serviceSwitchesForegroundIdWithoutPostingAnOrdinaryAlert() {
+        val lifecycle = org.robolectric.Robolectric.buildService(LiveIslandService::class.java).create()
+        val service = lifecycle.get()
+        val manager = service.getSystemService(NotificationManager::class.java)!!
+        val task = IslandTask("42", "任务")
+        fun post(content: IslandContent, expected: Int) {
+            service.postForeground(content)
+            val posted = manager.activeNotifications.single()
+            assertEquals(expected, posted.id)
+            assertTrue(posted.notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+            assertTrue(posted.notification.extras.getBoolean(LiveIslandNotificationBuilder.PROMOTE))
+        }
+        post(IslandContent.from(listOf(task)), 4201)
+        post(IslandContent.completed(task), 4203)
+        post(IslandContent.from(listOf(task.copy(waiting = true))), 4201)
+        post(IslandContent.completed(task), 4203)
+        service.close()
+        assertTrue(manager.activeNotifications.isEmpty())
+        lifecycle.destroy()
     }
 
     @Test @Config(sdk = [36])
-    fun backgroundOnlyCompletionDoesNotRepostAfterDismissal() = kotlinx.coroutines.test.runTest {
+    fun backgroundOnlyCompletionNeverPostsAnOrdinaryAlert() = kotlinx.coroutines.test.runTest {
         val context = RuntimeEnvironment.getApplication()
         val manager = context.getSystemService(NotificationManager::class.java)!!
         val controller = LiveIslandController(context, com.antigravity.remote.state.AppState(context), this)
@@ -122,11 +126,10 @@ class LiveIslandNotificationBuilderTest {
         assertTrue(controller.handlesCompletion("42"))
         val idle = active.copy(tasks = emptyList())
         controller.update(idle)
-        assertTrue(manager.activeNotifications.any { it.id == 4202 })
-        manager.cancel(4202)
+        assertTrue(manager.activeNotifications.isEmpty())
         controller.update(idle.copy(foreground = true))
-        assertFalse(manager.activeNotifications.any { it.id == 4202 })
-        controller.dismissCompletion("42")
+        assertTrue(manager.activeNotifications.isEmpty())
+        kotlinx.coroutines.delay(15_001)
         assertFalse(controller.handlesCompletion("42"))
     }
 
@@ -137,26 +140,25 @@ class LiveIslandNotificationBuilderTest {
         val active = LiveIslandController.Input("host", listOf(IslandTask("42", "任务")), true, true, false)
         val idle = active.copy(tasks = emptyList(), foreground = false)
         val manager = context.getSystemService(NotificationManager::class.java)!!
-        fun hasPopup() = manager.activeNotifications.any { it.id == 4202 }
         controller.update(active)
         controller.update(idle)
         assertEquals(IslandContent.completed(active.tasks.single()), controller.content.value)
         controller.dismissCompletion("unrelated")
-        assertTrue(hasPopup())
+        assertTrue(manager.activeNotifications.isEmpty())
         assertTrue(controller.content.value!!.isCompleted)
         controller.update(active.copy(tasks = listOf(IslandTask("43", "审核", waiting = true))))
         assertEquals("待确认", controller.content.value?.chip)
         controller.update(active)
         controller.update(idle)
         controller.dismissCompletion("42")
-        assertFalse(hasPopup())
+        assertFalse(controller.handlesCompletion("42"))
         assertNull(controller.content.value)
         controller.update(active)
         controller.update(idle)
         kotlinx.coroutines.delay(14_999)
         assertTrue(controller.content.value!!.isCompleted)
         kotlinx.coroutines.delay(2)
-        assertFalse(hasPopup())
+        assertFalse(controller.handlesCompletion("42"))
         assertNull(controller.content.value)
     }
 

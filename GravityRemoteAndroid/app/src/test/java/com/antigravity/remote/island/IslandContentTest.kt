@@ -11,6 +11,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class IslandContentTest {
+    @Test fun connectionShowsOnlySafeHostNames() {
+        assertEquals(IslandContent("远程", "Remote", "正在连接到 Desk PC"),
+            IslandContent.connection("  Desk\n PC ", true))
+        assertEquals(IslandContent("远程", "Remote", "已连接到 DESKTOP-NLHR13P"),
+            IslandContent.connection("DESKTOP-NLHR13P", false))
+        for (name in listOf("  ", "token=private", "https://user:pass@host")) {
+            assertEquals("已连接到 电脑", IslandContent.connection(name, false).body)
+        }
+    }
+
     @Test fun showsPrimaryTaskAndTotal() {
         val tasks = (1..4).map { IslandTask(it.toString(), "任务\n$it") }
         val content = IslandContent.from(tasks)

@@ -2,6 +2,7 @@ package com.antigravity.remote.push
 
 import android.app.Notification
 import android.app.NotificationManager
+import com.antigravity.remote.model.ConnectionHealth
 import com.antigravity.remote.MainActivity
 import com.antigravity.remote.island.IslandTask
 import com.antigravity.remote.island.LiveIslandController
@@ -27,10 +28,10 @@ class TaskAlertNotifierTest {
         val island = LiveIslandController(context, AppState(context), this)
         val notifier = TaskAlertNotifier(context, { true }, { null })
         val tasks = listOf(IslandTask("chat-a", "A"), IslandTask("chat-b", "B"))
-        val active = LiveIslandController.Input("host", tasks, true, true, false)
+        val active = LiveIslandController.Input("host", tasks, true, true, false, ConnectionHealth.Connected(), "PC")
         island.update(active)
         island.update(active.copy(tasks = emptyList()))
-        assertNull(island.content.value)
+        assertEquals("已连接到 PC", island.content.value?.body)
         val done = event.copy(eventKey = "chat-a:task_completed:42", replyPreview = "检查通过")
         assertTrue(notifier.post(done))
         assertFalse(notifier.post(done, remote = true))

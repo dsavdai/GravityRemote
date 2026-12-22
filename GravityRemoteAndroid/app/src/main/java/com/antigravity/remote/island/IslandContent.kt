@@ -33,6 +33,16 @@ internal data class IslandContent(
         val demo by lazy {
             from(listOf(IslandTask("1", "检查 Android 客户端的更新"), IslandTask("2", "整理项目测试报告"))).copy(conversationId = null)
         }
+        fun connection(hostLabel: String, connecting: Boolean): IslandContent {
+            val safeHost = if (hostLabel.any { it in "/@?#" }) "电脑"
+                else displayLine(hostLabel, hidden = "电脑", blank = "电脑")
+            return IslandContent(
+                chip = "远程",
+                title = "Remote",
+                body = if (connecting) "正在连接到 $safeHost" else "已连接到 $safeHost"
+            )
+        }
+
         fun from(tasks: List<IslandTask>): IslandContent {
             require(tasks.isNotEmpty())
             val waiting = tasks.filter { it.waiting }
@@ -54,9 +64,9 @@ internal data class IslandContent(
             """(?i)gravityremote://|bearer\s+|(?:token|password|secret|api[_-]?key|密码|密钥)\s*[:=：]|[a-z0-9_-]{32,}"""
         )
 
-        private fun displayLine(title: String): String {
-            if (sensitive.containsMatchIn(title)) return "私密会话"
-            val line = title.replace(Regex("""\s+"""), " ").trim().ifBlank { "新会话" }
+        private fun displayLine(title: String, hidden: String = "私密会话", blank: String = "新会话"): String {
+            if (sensitive.containsMatchIn(title)) return hidden
+            val line = title.replace(Regex("""\s+"""), " ").trim().ifBlank { blank }
             return if (line.codePointCount(0, line.length) <= 32) line
             else line.substring(0, line.offsetByCodePoints(0, 31)) + "…"
         }

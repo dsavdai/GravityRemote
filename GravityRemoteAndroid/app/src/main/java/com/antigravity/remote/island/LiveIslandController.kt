@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.antigravity.remote.model.ConnectionHealth
 import com.antigravity.remote.push.TaskAlertNotifier
 import com.antigravity.remote.state.AppState
 import kotlinx.coroutines.CoroutineScope
@@ -35,24 +36,35 @@ internal class LiveIslandController(
         private set
     var testing by mutableStateOf(false)
         private set
-    var paused by mutableStateOf(false)
-        private set
+    private var connectionDismissed by mutableStateOf(false)
+    val paused get() = connectionDismissed
     val content = MutableStateFlow<IslandContent?>(null)
-    private var hostId: String? = null
+    private var previous: Input? = null
     private var dismissed = emptySet<String>()
 
     internal data class Input(
         val host: String?, val tasks: List<IslandTask>, val enabled: Boolean,
-        val foreground: Boolean, val test: Boolean
-    )
+        val foreground: Boolean, val test: Boolean,
+        val health: ConnectionHealth = ConnectionHealth.Idle,
+        val hostLabel: String = ""
+    ) {
+        val connecting get() = health is ConnectionHealth.Connecting || health is ConnectionHealth.Reconnecting
+        val online get() = host != null && (connecting || health.isConnected)
+    }
+
+    private fun currentInput(): Input {
+        val enabled = state.preferences.liveIslandEnabled && allowed
+        val host = state.selectedHost
+        val label = state.studioOverview?.hostname?.takeIf { it.isNotBlank() }
+            ?: host?.name?.takeIf { it.isNotBlank() }
+            ?: (host?.normalizedBaseUrl ?: host?.normalizedRemoteUrl)?.let { android.net.Uri.parse(it).host }
+        return Input(host?.id, if (enabled) state.liveTasks else emptyList(),
+            enabled, state.isSceneActive, testing, state.directHealth, label.orEmpty())
+    }
 
     fun observe() {
         scope.launch {
-            snapshotFlow {
-                val enabled = state.preferences.liveIslandEnabled && allowed
-                Input(state.selectedHostId, if (enabled) state.liveTasks else emptyList(),
-                    enabled, state.isSceneActive, testing)
-            }.collect { update(it) }
+            snapshotFlow { currentInput() }.collect { update(it) }
         }
     }
 
@@ -78,43 +90,51 @@ internal class LiveIslandController(
     }
 
     internal fun update(input: Input) {
-        if (hostId != input.host || !input.enabled) {
-            stop()
-            hostId = input.host
-            dismissed = emptySet()
-        }
-        if (input.tasks.none { it.id in dismissed }) dismissed = emptySet()
-        paused = dismissed.isNotEmpty() && input.tasks.all { it.id in dismissed }
-        when {
-            !input.enabled -> testing = false
-            input.test -> publish(IslandContent.demo, input.foreground)
-            paused || input.tasks.isEmpty() -> stop()
-            else -> {
-                dismissed = emptySet()
-                publish(IslandContent.from(input.tasks), input.foreground)
+        val last = previous
+        previous = input
+        if (paused) {
+            val reconnected = last?.online == false && input.online
+            if (!input.enabled || last?.host != input.host || reconnected || input.tasks.any { it.id !in dismissed }) {
+                clearDismissal()
+            } else {
+                // A later run in a finished conversation should count as a new task.
+                dismissed = input.tasks.mapTo(mutableSetOf()) { it.id }
             }
+        }
+        when {
+            !input.enabled -> {
+                testing = false
+                stop()
+            }
+            input.test -> publish(IslandContent.demo, input.foreground)
+            paused -> stop()
+            input.tasks.isNotEmpty() -> publish(IslandContent.from(input.tasks), input.foreground)
+            input.online -> publish(IslandContent.connection(input.hostLabel, input.connecting), input.foreground)
+            else -> stop()
         }
     }
 
     fun test(active: Boolean) {
         refreshPermissions()
         testing = active && allowed && state.preferences.liveIslandEnabled
-        if (testing) publish(IslandContent.demo, foreground = true)
-        else if (content.value == IslandContent.demo) stop()
+        update(currentInput())
     }
 
     fun disconnect() {
-        dismissed = state.liveTasks.mapTo(mutableSetOf()) { it.id }
-        paused = dismissed.isNotEmpty()
+        dismissed = previous?.tasks.orEmpty().mapTo(mutableSetOf()) { it.id }
+        connectionDismissed = true
         testing = false
         stop()
     }
 
-    fun resume() {
+    private fun clearDismissal() {
         dismissed = emptySet()
-        paused = false
-        update(Input(state.selectedHostId, state.liveTasks, allowed && state.preferences.liveIslandEnabled,
-            state.isSceneActive, testing))
+        connectionDismissed = false
+    }
+
+    fun resume() {
+        clearDismissal()
+        update(currentInput())
     }
 
     private fun publish(next: IslandContent, foreground: Boolean) {

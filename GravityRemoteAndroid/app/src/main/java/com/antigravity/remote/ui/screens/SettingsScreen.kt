@@ -708,7 +708,7 @@ private fun IslandSettings(appState: AppState) {
         }
         if (island.paused && !island.testing) {
             TextButton(onClick = island::resume, modifier = Modifier.fillMaxWidth().settingSurface()) {
-                Text("恢复当前任务通知")
+                Text("恢复实时通知")
             }
         }
         Column(
@@ -726,7 +726,7 @@ private fun IslandSettings(appState: AppState) {
             }
             Text(
                 if (island.testing) "正在模拟两个任务，点按通知可查看演示。"
-                else "通知会显示会话标题。断开连接只停止本批任务的通知同步。",
+                else "通知会显示主机名或会话标题。点按「断开连接」会暂停实时通知，新任务、切换主机或重新连接时自动恢复。",
                 fontSize = 12.sp, color = tokens.secondaryText
             )
         }

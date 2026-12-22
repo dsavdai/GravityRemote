@@ -67,7 +67,7 @@ class LiveIslandService : Service() {
                 pollingNeeded.collectLatest { polling ->
                     if (!polling) return@collectLatest
                     while (isActive) {
-                        delay(4000)
+                        delay(if (island.content.value?.conversationId == null) 15_000L else 4_000L)
                         if (!state.isSceneActive) {
                             island.refreshPermissions()
                             if (!island.allowed) {

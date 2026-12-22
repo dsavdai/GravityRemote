@@ -2,6 +2,7 @@ package com.antigravity.remote.island
 
 import android.app.Notification
 import android.app.NotificationManager
+import com.antigravity.remote.model.ConnectionHealth
 import com.antigravity.remote.BuildConfig
 import com.antigravity.remote.R
 import org.junit.Assert.*
@@ -17,8 +18,61 @@ class LiveIslandNotificationBuilderTest {
     fun appIdentityAndVersionMatchRelease() {
         val context = RuntimeEnvironment.getApplication()
         assertEquals("Remote", context.getString(R.string.app_name))
-        assertEquals(16, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.7", BuildConfig.VERSION_NAME)
+        assertEquals(17, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.8", BuildConfig.VERSION_NAME)
+    }
+
+    @Test @Config(sdk = [36])
+    fun connectionHasOneDisconnectAction() {
+        val builder = LiveIslandNotificationBuilder(RuntimeEnvironment.getApplication())
+        val notification = builder.build(IslandContent.connection("PC", false))
+        assertEquals("远程", notification.shortCriticalText)
+        assertEquals("Remote", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("已连接到 PC", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(R.drawable.ic_live_island_remote, notification.smallIcon.resId)
+        val action = notification.actions.single()
+        assertEquals("断开连接", action.title.toString())
+        assertEquals(R.drawable.ic_live_island_stop, action.getIcon()?.resId)
+    }
+
+    @Test @Config(sdk = [36])
+    fun connectionSurvivesBackgroundTaskAndRespectsDismissal() = kotlinx.coroutines.test.runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val island = LiveIslandController(context, com.antigravity.remote.state.AppState(context), this)
+        val connecting = LiveIslandController.Input("host", emptyList(), true, true, false,
+            ConnectionHealth.Connecting, "PC")
+        val connected = connecting.copy(health = ConnectionHealth.Connected())
+        val active = connected.copy(tasks = listOf(IslandTask("1", "检查")))
+        island.update(connecting)
+        assertEquals("正在连接到 PC", island.content.value?.body)
+        island.update(connected.copy(foreground = false))
+        assertEquals("已连接到 PC", island.content.value?.body)
+        island.update(active.copy(foreground = false))
+        assertEquals("处理中", island.content.value?.chip)
+        island.update(connected.copy(foreground = false))
+        assertEquals("远程", island.content.value?.chip)
+
+        island.disconnect()
+        island.update(connected)
+        assertTrue(island.paused)
+        assertNull(island.content.value)
+        island.update(active)
+        assertFalse(island.paused)
+        assertEquals("1", island.content.value?.conversationId)
+        island.disconnect()
+        island.update(active)
+        assertNull(island.content.value)
+        island.update(connected)
+        assertNull(island.content.value)
+        island.update(connected.copy(health = ConnectionHealth.Offline("断开")))
+        island.update(connecting)
+        assertFalse(island.paused)
+        assertEquals("远程", island.content.value?.chip)
+        island.disconnect()
+        island.update(connected.copy(host = "other", hostLabel = "Mac"))
+        assertEquals("已连接到 Mac", island.content.value?.body)
+        island.update(connected.copy(health = ConnectionHealth.Idle))
+        assertNull(island.content.value)
     }
 
     // The platform exposes custom RemoteViews only through these legacy fields.

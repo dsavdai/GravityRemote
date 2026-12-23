@@ -82,7 +82,8 @@ jobs:
           if [ -f test_fcm_push.py ]; then python -m unittest -v test_fcm_push; fi
       - name: Build Windows tray app
         if: runner.os == 'Windows'
-        shell: powershell
+        shell: pwsh
         run: |
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\build_win_app.ps1
-          if (!(Test-Path -LiteralPath .\WinBridge\GravityRemoteWin.exe)) { throw '托盘编译未产出 GravityRemoteWin.exe' }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path -LiteralPath .\WinBridge\GravityRemoteWin.exe)) { throw 'Build did not produce WinBridge/GravityRemoteWin.exe' }

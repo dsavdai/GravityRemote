@@ -1,0 +1,88 @@
+name: Bridge CI
+
+on:
+  push:
+    paths:
+      - "WinBridge/**"
+      - "MacBridge/**"
+      - "test_bridge_stream.py"
+      - "test_fcm_push.py"
+      - ".github/workflows/bridge-ci.yml"
+  pull_request:
+    paths:
+      - "WinBridge/**"
+      - "MacBridge/**"
+      - "test_bridge_stream.py"
+      - "test_fcm_push.py"
+      - ".github/workflows/bridge-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # WinBridge/console_backend.py imports winreg unconditionally, so the
+          # WinBridge test class only runs on Windows.
+          - name: ubuntu - Python 3.10
+            os: ubuntu-latest
+            python: "3.10"
+            suites: test_bridge_stream.MacStreamTests
+          - name: ubuntu - Python 3.12
+            os: ubuntu-latest
+            python: "3.12"
+            suites: test_bridge_stream.MacStreamTests
+          - name: windows - Python 3.12
+            os: windows-latest
+            python: "3.12"
+            suites: test_bridge_stream
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Validate release config JSON
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ("WinBridge/release_config.json", "MacBridge/release_config.json"):
+              cfg = json.loads(Path(name).read_text(encoding="utf-8"))
+              assert isinstance(cfg, dict), name
+              for key in ("appName", "version", "githubRepo"):
+                  assert str(cfg.get(key) or "").strip(), f"{name}: missing {key}"
+          print("release_config.json OK")
+          PY
+      - name: Byte-compile bridge sources
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob
+          import py_compile
+          files = sorted(glob.glob("WinBridge/*.py") + glob.glob("MacBridge/*.py") + glob.glob("test_*.py"))
+          assert files, "no Python sources found"
+          for path in files:
+              py_compile.compile(path, doraise=True)
+          print(f"py_compile OK: {len(files)} files")
+          PY
+      - name: Run bridge unit tests
+        shell: bash
+        run: |
+          python -m unittest -v ${{ matrix.suites }}
+          if [ -f test_fcm_push.py ]; then python -m unittest -v test_fcm_push; fi
+      - name: Build Windows tray app
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\build_win_app.ps1
+          if (!(Test-Path -LiteralPath .\WinBridge\GravityRemoteWin.exe)) { throw '托盘编译未产出 GravityRemoteWin.exe' }

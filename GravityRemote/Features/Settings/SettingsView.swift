@@ -579,7 +579,7 @@ struct SettingsView: View {
         }
 
         // 离线回退：直接请求 GitHub Releases API
-        let fallbackRepo = "miracle09140327/GravityRemote"
+        let fallbackRepo = "dsavdai/GravityRemote"
         guard let apiURL = URL(string: "https://api.github.com/repos/\(fallbackRepo)/releases/latest") else { return }
         var req = URLRequest(url: apiURL)
         req.timeoutInterval = 8

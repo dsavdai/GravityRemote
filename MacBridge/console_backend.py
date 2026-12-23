@@ -42,7 +42,7 @@ def load_release_config() -> dict[str, str]:
     cfg = {
         "appName": "GravityRemote",
         "version": "1.0.0",
-        "githubRepo": "miracle09140327/GravityRemote",
+        "githubRepo": "dsavdai/GravityRemote",
     }
     try:
         if RELEASE_CONFIG_FILE.is_file():

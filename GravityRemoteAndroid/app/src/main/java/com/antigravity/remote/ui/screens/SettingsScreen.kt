@@ -841,7 +841,7 @@ private suspend fun performGitHubUpdateCheck(appState: AppState): Triple<String,
         }
     }
 
-    val repo = "miracle09140327/GravityRemote"
+    val repo = "dsavdai/GravityRemote"
     val req = Request.Builder()
         .url("https://api.github.com/repos/$repo/releases/latest")
         .header("Accept", "application/vnd.github+json")

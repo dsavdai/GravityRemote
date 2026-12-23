@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/miracle09140327/GravityRemote/releases"><img src="https://img.shields.io/badge/Release-v1.0.0-3b82f6?style=flat-square" alt="Release v1.0.0" /></a>
+  <a href="https://github.com/dsavdai/GravityRemote/releases"><img src="https://img.shields.io/badge/Release-v1.0.0-3b82f6?style=flat-square" alt="Release v1.0.0" /></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20iOS%20%7C%20Android-10b981?style=flat-square" alt="Platforms" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -158,7 +158,7 @@ Windows 10/11 的 [WinBridge](WinBridge/) 提供以下功能。
 
 ## 安装与使用指南
 
-Windows 请使用[本 Fork 的源码部署步骤](#windows-deploy)。Android 统一版请从 [GitHub Actions](https://github.com/dsavdai/GravityRemote/actions/workflows/android-build.yml) 下载。Mac 和 iOS 安装包请前往[上游 Releases 页面](https://github.com/miracle09140327/GravityRemote/releases)下载。
+Windows 请使用[本 Fork 的源码部署步骤](#windows-deploy)。Android 统一版请从 [GitHub Actions](https://github.com/dsavdai/GravityRemote/actions/workflows/android-build.yml) 下载。Mac 和 iOS 安装包请前往[本仓库 Releases 页面](https://github.com/dsavdai/GravityRemote/releases)下载。
 
 ### 1a. Mac 电脑端（macOS 13+，Apple Silicon & Intel 通用）
 1. 下载 **`GravityRemote-macOS-v1.0.0.dmg`**，双击打开并将 `GravityRemote.app` 拖入「应用程序」。
@@ -327,7 +327,7 @@ $python = powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinBridge\st
 
 ### Mac 控制台（源码模式）
 ```bash
-git clone https://github.com/miracle09140327/GravityRemote.git
+git clone https://github.com/dsavdai/GravityRemote.git
 cd GravityRemote
 
 # 方式一：直接在访达双击根目录下的「启动控制台.command」

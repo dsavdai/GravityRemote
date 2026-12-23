@@ -1,5 +1,8 @@
 """Run with python -m unittest test_bridge_stream from the repository root."""
+import io
+import json
 import os
+import queue
 import tempfile
 import time
 import unittest
@@ -56,6 +59,114 @@ class StreamTests:
         with patch.dict(os.environ, BRIDGE_DATA_DIR=folder.name, ANTIGRAVITY_APP_DATA_DIR=folder.name,
                         BRIDGE_DISABLE_TITLE_TRANSLATION="1"):
             cls.bridge = import_module(cls.package + ".antigravity_bridge")
+
+    def test_completion_preview(self):
+        b = self.bridge
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            b, "_safe_brain_subpath", return_value=b.Path(folder)
+        ), patch.object(b, "PREVIEW_CACHE", b.ConversationPreviewCache()):
+            path = b.Path(folder) / "transcript.jsonl"
+            path.write_text(json.dumps(dict(type="PLANNER_RESPONSE",
+                content="# **完成** [报告](url) `通过` " + "好" * 180)))
+            row = {"id": "chat"}
+            b.enrich_conversation_preview(row)
+            reply = row["state"]["lastReplyPreview"]
+            self.assertEqual(reply, "完成 报告 通过 " + "好" * 150 + "…")
+            data = b.PUSH._event("chat", "task_completed", "key", {"title": "检查"})
+            self.assertEqual(data["replyPreview"], reply)
+            self.assertEqual(data["taskTitle"], "检查")
+            with path.open("a") as log:
+                log.write("\n" + json.dumps(dict(type="USER_INPUT", content="next")))
+            self.assertIsNone(b._push_preview("chat"))
+
+    def test_helium_catalog_routing_and_history(self):
+        b = self.bridge
+        with patch.object(b.threading.Thread, "start"), patch.object(b.StudioEngine, "_load_disk_caches"):
+            studio = b.StudioEngine(SimpleNamespace(is_online=False))
+        levels = {"low": 558, "medium": 557, "high": 556, "xhigh": 559}
+        configs = [
+            {"modelId": f"gemini-helium-{level}", "label": f"Gemini Helium ({level})",
+             "modelOrAlias": {"model": f"MODEL_PLACEHOLDER_M{number}"}}
+            for level, number in levels.items()
+        ]
+        data = {"clientModelConfigs": configs}
+        status = {"userStatus": {"cascadeModelConfigData": data}}
+        self.assertEqual("gemini", b.detect_model_camp("Helium"))
+        self.assertEqual("gemini", b.quota_group_kind({"id": "helium"}))
+        with patch.object(b, "_PLACEHOLDER_TO_MODEL_ID", {}), patch.object(b, "STUDIO", studio), \
+                patch.object(b.LS_CLIENT, "call_raw", return_value=(200, b"")) as send:
+            for grouped in ({}, {"gemini-helium": {"displayName": "Gemini Helium"}}):
+                data["groupedModels"] = grouped
+                studio._update_model_catalog_from_user_status(status)
+                group, = studio.get_model_catalog()["groups"]
+                self.assertEqual("gemini-4-helium", group["id"])
+                self.assertEqual("Gemini 4 Helium", group["displayName"])
+                self.assertEqual(list(levels), group["supportedEfforts"])
+            manager = b.StreamRunManager()
+            for level, number in levels.items():
+                alias = {"model": f"MODEL_PLACEHOLDER_M{number}"}
+                app_id = f"gemini-4-helium-{level}"
+                for key in (app_id, f"gemini-helium-{level}", f"Gemini Helium ({level})", f"helium-{level}"):
+                    self.assertEqual(alias, studio.resolve_model_or_alias(key))
+                self.assertTrue(manager._send_ls_user_message("test", "hello", app_id)[0])
+                payload = json.loads(send.call_args.args[2])
+                self.assertEqual(alias, payload["cascadeConfig"]["plannerConfig"]["requestedModel"])
+                history = [{"metadata": {"generatorModel": alias["model"]}}]
+                active = b.detect_conversation_active_model(history, studio.get_model_map_copy())
+                self.assertEqual("gemini-4-helium", active["activeModel"])
+                self.assertEqual("Gemini 4 Helium", active["activeModelLabel"])
+                self.assertEqual(level, active["activeEffort"])
+            mixed = [
+                {"metadata": {"generatorModel": "gemini-4-neon-high"}},
+                {"metadata": {"generatorModel": "gemini-4-hydrogen-high"}},
+                {"metadata": {"requestedModel": {"model": "gemini-helium-low"}}},
+            ]
+            active = b.detect_conversation_active_model(mixed)
+            self.assertEqual("gemini-4-helium", active["activeModel"])
+            self.assertEqual("low", active["activeEffort"])
+            self.assertEqual("Gemini 4 Helium", b._orchestrator_step_label("gemini-helium-low", {}))
+            configs[-1]["disabled"] = True
+            studio._update_model_catalog_from_user_status(status)
+            send.reset_mock()
+            self.assertFalse(manager._send_ls_user_message("test", "hello", "gemini-4-helium-xhigh")[0])
+            send.assert_not_called()
+
+    def test_codex_quota_protocol_and_cache(self):
+        bridge = self.bridge
+        limits = {"planType": "team",
+                  "primary": {"windowDurationMins": 300, "usedPercent": 25, "resetsAt": 4102444800},
+                  "secondary": {"windowDurationMins": 10080, "usedPercent": 120}}
+        messages = [{"id": 1, "result": {}}, {"method": "notice"},
+                    {"id": 2, "result": {"rateLimitsByLimitId": {"codex": limits}}}]
+        proc = Mock(stdout=io.StringIO("\n".join(map(json.dumps, messages))), stdin=Mock())
+        proc.poll.return_value = None
+        with patch.object(bridge, "_codex_executable", return_value="codex"), \
+                patch.object(bridge.subprocess, "Popen", return_value=proc) as start:
+            group = bridge._fetch_codex_cli_quota_group(force=True)
+            self.assertEqual("codex_cli", group["id"])
+            self.assertEqual("Codex CLI · Team 订阅", group["description"])
+            self.assertEqual(0.75, group["fiveHour"]["remaining"])
+            self.assertEqual("2100-01-01T00:00:00Z", group["fiveHour"]["resetAt"])
+            self.assertEqual(0, group["weekly"]["remaining"])
+            self.assertEqual("low", group["paceStatus"])
+            self.assertIs(group, bridge._fetch_codex_cli_quota_group())
+            start.assert_called_once()
+            proc.terminate.assert_called_once()
+            sent = "".join(call.args[0] for call in proc.stdin.write.call_args_list)
+            self.assertEqual(["initialize", "initialized", "account/rateLimits/read"],
+                             [json.loads(line)["method"] for line in sent.splitlines()])
+            with patch.object(bridge, "_read_codex_limits", return_value={"rateLimits": limits}) as read:
+                self.assertEqual(group, bridge._fetch_codex_cli_quota_group(force=True))
+                read.assert_called_once()
+
+    def test_codex_unavailable(self):
+        bridge = self.bridge
+        with patch.object(bridge, "_codex_executable", return_value=None):
+            self.assertIsNone(bridge._fetch_codex_cli_quota_group(force=True))
+        with patch.object(bridge, "_codex_executable", return_value="codex"), \
+                patch.object(bridge, "_read_codex_limits", side_effect=[None, OSError(), queue.Empty()]):
+            for _ in range(3):
+                self.assertIsNone(bridge._fetch_codex_cli_quota_group(force=True))
 
     def poll(self, *snapshots):
         """Drive the real poll loop, including the four idle ticks and final fetch."""
@@ -117,6 +228,23 @@ class StreamTests:
                 self.assertEqual(tool["verb"], "等待你回答")
             if state == "answered":
                 self.assertEqual(snapshot["answers"][0]["selectedOptionIds"], ["one"])
+
+    def test_inline_question_replaces_slot_without_changing_counts(self):
+        planner = {"type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE", "status": "CORTEX_STEP_STATUS_DONE",
+                   "plannerResponse": {"thinking": "thinking", "toolCalls": [{"id": "slot", "name": "ask_question"}]}}
+        steps = [user("go"), planner]
+        parse = self.bridge.parse_trajectory_steps_to_messages
+        before = parse("test", steps, is_running=True)[-1]
+        after = parse("test", steps + [ask()], is_running=True)[-1]
+        for key in ("content", "thinking", "toolCalls", "timelineSegments"):
+            self.assertEqual(len(before[key]), len(after[key]))
+        self.assertNotIn("askQuestion", before["toolCalls"][-1])
+        tool = after["toolCalls"][-1]
+        self.assertEqual(tool, after["timelineSegments"][-1]["tool"])
+        self.assertEqual(tool["askQuestion"]["status"], "waiting")
+        event = self.poll(steps, steps + [ask()], steps + [ask("DONE")])[1][0]
+        self.assertEqual(event["stepIndex"], event["askQuestion"]["stepIndex"])
+        self.assertEqual(event["askQuestion"]["questions"], tool["askQuestion"]["questions"])
 
     def test_question_snapshot_replay(self):
         first = [user("go"), ask()]

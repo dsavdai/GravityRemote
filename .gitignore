@@ -15,14 +15,7 @@ xcuserdata/
 *.dSYM.zip
 *.dSYM
 
-# Android / Gradle
-GravityRemoteAndroid/.gradle/
-GravityRemoteAndroid/.kotlin/
-GravityRemoteAndroid/.idea/
-GravityRemoteAndroid/build/
-GravityRemoteAndroid/app/build/
-GravityRemoteAndroid/local.properties
-GravityRemoteAndroid/keystore/
+# Android build artifacts
 *.apk
 *.aab
 *.jks
@@ -50,3 +43,8 @@ __pycache__/
 bridge_token
 Thumbs.db
 Desktop.ini
+
+# Firebase configuration stays outside the repository
+**/google-services.json
+**/*service-account*.json
+**/fcm_devices.json

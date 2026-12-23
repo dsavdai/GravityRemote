@@ -126,6 +126,17 @@ def smoke():
             request("/health", expected=401)
             auth = {"Authorization": "Bearer " + lan["token"]}
             assert request("/health", auth)["languageServerConnected"]
+            request("/api/v1/push/config", expected=401)
+            request("/api/v1/push/register", body="{}", expected=401)
+            request("/api/v1/push/test", body="{}", expected=401)
+            config = request("/api/v1/push/config", auth)
+            assert config["registeredDevices"] == 0
+            registration = dict(token="fixture", packageName="com.gravityremote.app.md3",
+                                deviceId="test", deviceName="test", enabled=True)
+            assert request("/api/v1/push/register", auth, json.dumps(registration))["registeredDevices"] == 1
+            registration["enabled"] = False
+            assert request("/api/v1/push/register", auth, json.dumps(registration))["registeredDevices"] == 0
+            assert request("/api/v1/push/test", auth, "{}")["sent"] == 0
             assert request("/api/v1/studio", auth)["antigravityOnline"]
             overview = request("/api/v1/studio/overview", auth)
             print("Studio", overview.get("runningConversations"), "running, quota groups", len(overview.get("quotaGroups", [])))

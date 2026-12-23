@@ -5,6 +5,7 @@ on:
     paths:
       - "WinBridge/**"
       - "MacBridge/**"
+      - "fcm_push.py"
       - "test_bridge_stream.py"
       - "test_fcm_push.py"
       - ".github/workflows/bridge-ci.yml"
@@ -12,6 +13,7 @@ on:
     paths:
       - "WinBridge/**"
       - "MacBridge/**"
+      - "fcm_push.py"
       - "test_bridge_stream.py"
       - "test_fcm_push.py"
       - ".github/workflows/bridge-ci.yml"
@@ -69,7 +71,8 @@ jobs:
           python - <<'PY'
           import glob
           import py_compile
-          files = sorted(glob.glob("WinBridge/*.py") + glob.glob("MacBridge/*.py") + glob.glob("test_*.py"))
+          files = sorted(set(glob.glob("WinBridge/*.py") + glob.glob("MacBridge/*.py")
+                             + glob.glob("test_*.py") + glob.glob("fcm_push.py")))
           assert files, "no Python sources found"
           for path in files:
               py_compile.compile(path, doraise=True)
@@ -79,7 +82,7 @@ jobs:
         shell: bash
         run: |
           python -m unittest -v ${{ matrix.suites }}
-          if [ -f test_fcm_push.py ]; then python -m unittest -v test_fcm_push; fi
+          python -m unittest -v test_fcm_push
       - name: Build Windows tray app
         if: runner.os == 'Windows'
         shell: pwsh

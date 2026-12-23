@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/dsavdai/GravityRemote/releases"><img src="https://img.shields.io/badge/Release-v1.0.0-3b82f6?style=flat-square" alt="Release v1.0.0" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20iOS%20%7C%20Android-10b981?style=flat-square" alt="Platforms" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20iOS-10b981?style=flat-square" alt="Platforms" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -25,7 +25,7 @@
 但市面上的方案要么太重、要么依赖电脑亮屏不休眠、要么外网连接必须让手机装一堆会抢占系统代理槽位的 VPN 客户端。于是我干脆自己从头撸了一套**真正按日常高频手感打磨的跨端远程伴侣**：
 
 - 电脑端做成一个**下载即开、零繁琐配置**的 Mac 与 Windows 桌面控制台；
-- 手机端同时原生写了 **iOS（SwiftUI Liquid Glass）** 与 **Android（Jetpack Compose Material 3）** 两套客户端，拒绝套壳网页将就；
+- 手机端同时原生写了 **iOS（SwiftUI Liquid Glass）** 与 **Android（Jetpack Compose Material 3）** 两套客户端，拒绝套壳网页将就（Android 客户端现已迁至独立私有仓库维护，见下文）；
 - 在 Markdown 渲染、多语言代码高亮、单轮 Diff 对比、断线重连幂等续传、微交互动效这些平时最影响阅读体验的地方死磕到底。
 
 现在把各端源码和已有的打包产物开源出来，希望能帮到同样喜欢折腾、想把生产力装进口袋里的朋友。
@@ -158,7 +158,7 @@ Windows 10/11 的 [WinBridge](WinBridge/) 提供以下功能。
 
 ## 安装与使用指南
 
-Windows 请使用[本 Fork 的源码部署步骤](#windows-deploy)。Android 统一版请从 [GitHub Actions](https://github.com/dsavdai/GravityRemote/actions/workflows/android-build.yml) 下载。Mac 和 iOS 安装包请前往[本仓库 Releases 页面](https://github.com/dsavdai/GravityRemote/releases)下载。
+Windows 请使用[本 Fork 的源码部署步骤](#windows-deploy)。Mac 和 iOS 安装包请前往[本仓库 Releases 页面](https://github.com/dsavdai/GravityRemote/releases)下载。Android 客户端已迁至私有仓库 `dsavdai/GravityRemote-Android` 独立维护，本仓库不再包含 Android 源码，也不再提供 Android 构建工作流与 APK 产物。
 
 ### 1a. Mac 电脑端（macOS 13+，Apple Silicon & Intel 通用）
 1. 下载 **`GravityRemote-macOS-v1.0.0.dmg`**，双击打开并将 `GravityRemote.app` 拖入「应用程序」。
@@ -272,8 +272,8 @@ try {
 
 如果自动发现失败，请检查 Windows 防火墙是否允许 Python 访问专用网络（TCP 8765 和 mDNS UDP 5353），也可手动配对。Clash Verge、Clash、v2rayN 等启用代理或 TUN 时，建议将 `127.0.0.1`、局域网、`100.64.0.0/10` 和 `*.ts.net` 设为直连。外网可用 [Windows 版 Tailscale](https://tailscale.com/download/windows) 登录后在控制台开启 Funnel，或配置自定义 HTTPS 地址。开启 Funnel 会使移动端接口可从公网访问，请保护好令牌。
 
-### 2. Android 手机端（Android 8.0+）
-1. 登录 GitHub，在 [Android APK 工作流](https://github.com/dsavdai/GravityRemote/actions/workflows/android-build.yml) 中打开 `main` 分支最近一次成功的构建，从 **Artifacts** 下载并解压，安装 `GravityRemote-Android.apk`（Debug 签名，产物保留 30 天）。
+### 2. Android 手机端（Android 8.0+，源码与构建在私有仓库）
+1. Android 客户端源码、构建配置与其 APK 工作流已整体迁至私有仓库 [`dsavdai/GravityRemote-Android`](https://github.com/dsavdai/GravityRemote-Android)（需仓库授权访问），请在该仓库的 Actions **Artifacts** 中获取安装包。本公开仓库不再包含 `GravityRemoteAndroid/` 源码，也不再提供 Android 构建工作流。
 2. 确保手机与电脑在同一 Wi-Fi 下，打开 App → **「设置」→「新建设备」**，从「自动发现」中点选你的电脑 并填入令牌；或者用手机相机直接扫电脑控制台上的二维码一键自动配对。
 3. 在「设置 → 灵动岛实时通知」中允许通知，点「测试上岛」查看效果。Android 16 上可在胶囊中查看「处理中」「待确认」「已完成」，展开通知可看任务列表，单个任务可点按直达会话。较早版本使用普通通知。
 
@@ -336,12 +336,8 @@ chmod +x setup.sh && ./setup.sh
 ```
 > 注：如需将 Mac 端打成类似 Release 的独立可分发 `.app` / `.dmg`，只需使用 `swiftc` 双架构编译 `MacBridge/GravityRemoteMacApp.swift` 并将 `MacBridge/` 全部文件打包进 `GravityRemote.app/Contents/Resources/MacBridge/` 即可。
 
-### Android 客户端（Android SDK 36，CI 使用 JDK 17 构建、JDK 21 运行单元测试）
-```bash
-cd GravityRemoteAndroid
-./gradlew testDebugUnitTest assembleDebug
-```
-编译产物位于 `GravityRemoteAndroid/app/build/outputs/apk/debug/app-debug.apk`。如打正式签名包，可在 `GravityRemoteAndroid/keystore/` 自行配置 `keystore.properties` 与 `.jks`（均已加入 `.gitignore`，不会误传仓库）。
+### Android 客户端（已迁移）
+Android 客户端源码、Gradle 构建与 CI（Android SDK 36，JDK 17 构建、JDK 21 运行单元测试）已整体迁至私有仓库 [`dsavdai/GravityRemote-Android`](https://github.com/dsavdai/GravityRemote-Android) 独立维护。本公开仓库只保留桌面桥接（`WinBridge/`、`MacBridge/`）与 iOS / watchOS 客户端。
 
 ### iOS（与可选 watchOS 源码）
 1. 使用 Xcode 打开 `GravityRemote.xcodeproj`。
@@ -361,11 +357,12 @@ GravityRemote/
 ├── 启动控制台.command         # Mac 源码模式下双击启动控制台入口
 ├── MacBridge/                # Mac 伴侣桥接服务（Connect-RPC / SSE / 控制台前后端 / 原生窗口壳）
 ├── GravityRemote/            # iOS 原生 SwiftUI 客户端（Liquid Glass 设计系统）
-├── GravityRemoteAndroid/     # Android Jetpack Compose 客户端（Material 3 柔雾胶囊）
 ├── GravityRemoteWatch/       # watchOS 独立表端客户端源码（按需自编）
 ├── GravityRemote.xcodeproj/  # Xcode 工程配置
 └── docs/images/              # README 展示截图与交互动效素材
 ```
+
+Android 客户端（Jetpack Compose / Material 3）已迁至私有仓库 `dsavdai/GravityRemote-Android` 独立维护，不在本仓库目录内。
 
 ---
 

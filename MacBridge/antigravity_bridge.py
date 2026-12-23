@@ -42,6 +42,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+# Both launch scripts execute this file directly, outside a Python package.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from fcm_push import FcmPushManager, SENSITIVE
+
 HOST = os.environ.get("BRIDGE_HOST", "0.0.0.0")
 PORT = int(os.environ.get("BRIDGE_PORT", "8765"))
 ENV_LS_ADDRESS = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
@@ -338,7 +343,7 @@ def extract_workspace_id(summary: dict[str, Any] | None) -> str:
 
 def detect_model_camp(model_name: str) -> str:
     s = (model_name or "").lower()
-    if any(k in s for k in ("gemini", "palm", "bard", "neon", "carbon", "argon", "hydrogen", "orchestrator", "flash")):
+    if any(k in s for k in ("gemini", "palm", "bard", "neon", "carbon", "argon", "hydrogen", "helium", "orchestrator", "flash")):
         return "gemini"
     if any(k in s for k in ("claude", "anthropic", "opus", "sonnet", "haiku")):
         return "claude"
@@ -360,12 +365,30 @@ def strip_effort_paren(label: str) -> str:
     return EFFORT_SUFFIX_RE.sub("", label).strip()
 
 
+HELIUM_ID = "gemini-4-helium"
+HELIUM_TITLE = "Gemini 4 Helium"
+
+
+def _helium_id(raw: str) -> str | None:
+    # Desktop uses gemini-helium-<effort>, Android uses gemini-4-helium-<effort>.
+    key = re.sub(r"[ _()-]+", "-", raw.strip().lower()).strip("-")
+    match = re.fullmatch(r"(?:gemini-)?(?:4-)?helium(?:-(low|medium|high|xhigh|extra))?", key)
+    if not match:
+        return None
+    effort = match.group(1)
+    if effort == "extra":
+        effort = "xhigh"
+    return f"{HELIUM_ID}-{effort}" if effort else HELIUM_ID
+
+
 def pretty_model_name(raw: str) -> str:
     if not raw:
         return "Gemini"
     if raw.startswith("MODEL_PLACEHOLDER_"):
         return raw
     low = raw.lower()
+    if _helium_id(low):
+        return HELIUM_TITLE
     if low == "gemini-pro-orchestrator-neon":
         return "Orchestrator (Neon)"
     if low == "gemini-pro-orchestrator":
@@ -400,6 +423,7 @@ def pretty_model_name(raw: str) -> str:
         "carbon": "Carbon",
         "argon": "Argon",
         "hydrogen": "Hydrogen",
+        "helium": "Helium",
         "claude": "Claude",
         "opus": "Opus",
         "sonnet": "Sonnet",
@@ -1225,10 +1249,9 @@ def clean_model_display(raw: str, model_map: dict[str, str]) -> str:
     if not raw:
         return "Gemini"
     s = str(raw).strip()
-    if s in model_map:
-        return model_map[s]
-    if s.lower() in model_map:
-        return model_map[s.lower()]
+    mapped = model_map.get(s) or model_map.get(s.lower())
+    if mapped:
+        return HELIUM_TITLE if _helium_id(mapped) else mapped
     return pretty_model_name(s)
 
 
@@ -1250,12 +1273,12 @@ def quota_group_kind(g: dict[str, Any]) -> str:
         return "gemini-argon"
     if re.search(r"claude|anthropic|gpt|openai", head_probe):
         return "claude"
-    if re.search(r"gemini|google", head_probe):
+    if re.search(r"gemini|google|helium", head_probe):
         return "gemini"
     desc_low = str(g.get("description") or "").lower()
     if re.search(r"claude|anthropic|gpt|openai", desc_low):
         return "claude"
-    if re.search(r"gemini|google", desc_low):
+    if re.search(r"gemini|google|helium", desc_low):
         return "gemini"
     if re.search(r"argon|wtu", desc_low):
         return "gemini-argon"
@@ -1370,7 +1393,7 @@ def normalize_quota_groups(raw_quota: dict[str, Any] | None, user_status: dict[s
                 fam, dname = "gemini-argon", "Gemini (Argon)"
             elif any(k in hay for k in ("claude", "anthropic", "gpt", "openai")):
                 fam, dname = "claude", "Claude / GPT"
-            elif any(k in hay for k in ("gemini", "google", "carbon", "hydrogen", "neon", "flash")):
+            elif any(k in hay for k in ("gemini", "google", "carbon", "hydrogen", "helium", "neon", "flash")):
                 fam, dname = "gemini", "Gemini"
             else:
                 fam, dname = "other", lbl or "Model Pool"
@@ -1498,12 +1521,117 @@ def normalize_quota_groups(raw_quota: dict[str, Any] | None, user_status: dict[s
     return out
 
 
+_codex_lock = threading.Lock()
+_codex_cache = None
+_codex_expires = 0.0
+
+
+def _codex_executable():
+    if os.name == "nt" and os.getenv("LOCALAPPDATA"):
+        root = Path(os.environ["LOCALAPPDATA"]) / "OpenAI/Codex/bin"
+        latest = max(root.glob("*/codex.exe"), key=lambda p: p.stat().st_mtime, default=None)
+        if latest:
+            return str(latest)
+    executable = shutil.which("codex")
+    if not executable and os.name == "posix":
+        executable = next((p for p in ("/opt/homebrew/bin/codex", "/usr/local/bin/codex")
+                           if os.access(p, os.X_OK)), None)
+    return executable
+
+
+def _read_codex_limits(executable):
+    deadline = time.monotonic() + 8
+    proc = subprocess.Popen(
+        [executable, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    replies = queue.Queue()
+
+    def exchange():
+        def send(message):
+            print(json.dumps(message), file=proc.stdin, flush=True)
+
+        try:
+            send({"id": 1, "method": "initialize", "params": {
+                "clientInfo": {"name": "gravityremote", "version": "1.0"}}})
+            for line in proc.stdout:
+                message = json.loads(line)
+                if message.get("id") == 1:
+                    if "error" in message:
+                        break
+                    send({"method": "initialized", "params": {}})
+                    send({"id": 2, "method": "account/rateLimits/read", "params": {}})
+                elif message.get("id") == 2:
+                    replies.put(message.get("result"))
+                    return
+        except (OSError, ValueError, AttributeError):
+            pass
+        finally:
+            replies.put(None)
+
+    worker = threading.Thread(target=exchange, daemon=True)
+    try:
+        worker.start()
+        return replies.get(timeout=max(0, deadline - time.monotonic()))
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        worker.join(timeout=0.5)
+        proc.stdin.close()
+        proc.stdout.close()
+
+
+def _codex_group(result):
+    limits = result.get("rateLimits") or (result.get("rateLimitsByLimitId") or {}).get("codex") or {}
+    buckets = []
+    for key, minutes, window in (("primary", 300, "5h"), ("secondary", 10080, "weekly")):
+        item = limits.get(key) or {}
+        if item.get("windowDurationMins") != minutes or item.get("usedPercent") is None:
+            continue
+        reset = item.get("resetsAt")
+        buckets.append({
+            "bucketId": "codex_cli-" + window, "window": window,
+            "remainingFraction": 1 - float(item["usedPercent"]) / 100,
+            "resetTime": datetime.datetime.fromtimestamp(reset, datetime.timezone.utc).isoformat() if reset else None,
+        })
+    if not buckets:
+        return None
+    plan = str(limits.get("planType") or "").capitalize()
+    raw = {"displayName": "Codex CLI", "buckets": buckets,
+           "description": f"Codex CLI · {plan} 订阅" if plan else "Codex CLI"}
+    group = normalize_quota_groups({"groups": [raw]}, None, int(time.time() * 1000))[0]
+    group.update(id="codex_cli", kind="codex_cli", name="Codex CLI")
+    return group
+
+
+def _fetch_codex_cli_quota_group(force: bool = False):
+    global _codex_cache, _codex_expires
+    with _codex_lock:
+        if not force and time.monotonic() < _codex_expires:
+            return _codex_cache
+        try:
+            executable = _codex_executable()
+            result = _read_codex_limits(executable) if executable else None
+            _codex_cache = _codex_group(result) if result else None
+        except (OSError, ValueError, TypeError, AttributeError, OverflowError, subprocess.SubprocessError, queue.Empty):
+            _codex_cache = None
+        _codex_expires = time.monotonic() + 60
+        return _codex_cache
+
+
 DEFAULT_MODEL_CATALOG = {
     "defaultModelId": "gemini-4-neon-high",
     "groups": [
         {"id": "gemini-4-neon", "displayName": "Gemini 4 Neon", "supportedEfforts": ["low", "medium", "high", "xhigh"], "tag": "New", "description": "旗舰深度推理，支持极高思考强度"},
         {"id": "gemini-4-carbon", "displayName": "Gemini 4 Carbon", "supportedEfforts": ["low", "medium", "high"], "tag": "", "description": "长程复杂工程推理主力"},
         {"id": "gemini-4-hydrogen", "displayName": "Gemini 4 Hydrogen", "supportedEfforts": ["low", "medium", "high", "xhigh"], "tag": "", "description": "高吞吐疾速执行模型"},
+        {"id": HELIUM_ID, "displayName": HELIUM_TITLE, "supportedEfforts": ["low", "medium", "high", "xhigh"], "tag": "", "description": "支持低至极高四档思考强度"},
         {"id": "claude-opus-5-5", "displayName": "Claude Opus 5.5", "supportedEfforts": ["low", "medium", "high"], "tag": "", "description": "深度复杂推演与长程编码"},
         {"id": "claude-sonnet-5-5", "displayName": "Claude Sonnet 5.5", "supportedEfforts": ["low", "medium", "high"], "tag": "", "description": "敏捷代码理解与日常开发"},
     ],
@@ -1790,13 +1918,21 @@ class StudioEngine:
             mid = str(c.get("modelId") or "").strip()
             moa = c.get("modelOrAlias") if isinstance(c.get("modelOrAlias"), dict) else {}
             placeholder = str(moa.get("model") or "").strip()
-            clean_lbl = strip_effort_paren(lbl)
+            desktop_id = mid
+            helium = _helium_id(mid)
+            if helium:
+                mid = helium
+            clean_lbl = HELIUM_TITLE if helium else strip_effort_paren(lbl)
             if placeholder and clean_lbl:
                 model_map[placeholder] = clean_lbl
             if placeholder and mid:
                 placeholder_to_mid[placeholder] = mid
             if mid and clean_lbl:
                 model_map[mid] = clean_lbl
+            if helium:
+                model_map[desktop_id] = HELIUM_TITLE
+                if c.get("disabled"):
+                    continue
             if mid and moa:
                 model_id_to_alias[mid] = dict(moa)
                 model_id_to_alias[mid.lower()] = dict(moa)
@@ -1825,6 +1961,7 @@ class StudioEngine:
                 continue
             mid = str(c.get("modelId") or "").strip()
             base_mid = re.sub(r"-(?:low|medium|high|xhigh|extra|max|minimal|off)$", "", mid)
+            base_mid = _helium_id(base_mid) or base_mid
             if base_mid and base_mid not in group_order:
                 group_order[base_mid] = len(group_order)
 
@@ -1833,23 +1970,32 @@ class StudioEngine:
             if not isinstance(ginfo, dict):
                 continue
             efforts = [str(lv.get("thinkingSuffix") or "").lower() for lv in (ginfo.get("supportedThinkingLevels") or []) if lv.get("thinkingSuffix")]
+            gid = _helium_id(gid) or gid
             tag_title, tag_desc = tag_by_base.get(gid, ("", ""))
             groups_out.append(
                 {
                     "id": gid,
-                    "displayName": str(ginfo.get("displayName") or pretty_model_name(gid)),
+                    "displayName": HELIUM_TITLE if gid == HELIUM_ID else str(ginfo.get("displayName") or pretty_model_name(gid)),
                     "supportedEfforts": efforts or ["low", "medium", "high"],
                     "tag": tag_title,
                     "description": tag_desc,
                 }
             )
+        # Some LS versions only expose individual clientModelConfigs.
+        if HELIUM_ID in group_order and not any(g["id"] == HELIUM_ID for g in groups_out):
+            groups_out.append(dict(next(g for g in DEFAULT_MODEL_CATALOG["groups"] if g["id"] == HELIUM_ID)))
+        for group in groups_out:
+            if group["id"] == HELIUM_ID:
+                group["supportedEfforts"] = [
+                    e for e in ("low", "medium", "high", "xhigh") if f"{HELIUM_ID}-{e}" in model_id_to_alias
+                ]
         groups_out.sort(key=lambda g: (group_order.get(g["id"], 999), g["id"]))
 
         def_model = str(((cmcd.get("defaultOverrideModelConfig") or {}).get("modelOrAlias") or {}).get("model") or "")
         def_id = "gemini-4-neon-high"
         for c in configs:
             if (c.get("modelOrAlias") or {}).get("model") == def_model and c.get("modelId"):
-                def_id = str(c["modelId"])
+                def_id = _helium_id(str(c["modelId"])) or str(c["modelId"])
                 break
 
         global _PLACEHOLDER_TO_MODEL_ID
@@ -1859,7 +2005,7 @@ class StudioEngine:
         with self._lock:
             if model_map:
                 self._model_map = model_map
-            if model_id_to_alias:
+            if configs:
                 self._model_id_to_alias = model_id_to_alias
             if groups_out:
                 self._model_catalog = {
@@ -2077,10 +2223,21 @@ class StudioEngine:
         return changed
 
     def refresh_quotas_and_models(self, force_refresh: bool = False) -> list[dict[str, Any]]:
-        if not self._ls.is_online:
-            with self._lock:
-                return list(self._quota_groups)
+        groups = self._desktop_quotas(force_refresh) if self._ls.is_online else []
+        codex = _fetch_codex_cli_quota_group(force_refresh)
+        with self._lock:
+            if not groups:
+                groups = [g for g in self._quota_groups if g["id"] != "codex_cli"]
+            if codex:
+                groups.append(codex)
+            if groups != self._quota_groups or force_refresh:
+                self._revision += 1
+            self._quota_groups = groups
+            self._quota_updated_at = utc_now_iso()
+            self._last_quota_fetch_mono = time.monotonic()
+            return list(groups)
 
+    def _desktop_quotas(self, force_refresh: bool):
         now_mono = time.monotonic()
         # QuotaForceRefreshGuard：强制刷新至少间隔 60s，防止宿主风控
         allow_force = False
@@ -2100,15 +2257,7 @@ class StudioEngine:
         now_ms = int(time.time() * 1000)
         with self._lock:
             last_user_status = self._last_user_status
-        groups = normalize_quota_groups(rq, last_user_status, now_ms)
-        if groups:
-            with self._lock:
-                if groups != self._quota_groups:
-                    self._revision += 1
-                self._quota_groups = groups
-                self._quota_updated_at = utc_now_iso()
-                self._last_quota_fetch_mono = time.monotonic()
-        return self.get_quota_groups()
+        return normalize_quota_groups(rq, last_user_status, now_ms)
 
     def _sync_once(self) -> None:
         online = self._ls.is_online
@@ -2119,6 +2268,8 @@ class StudioEngine:
                 self._revision += 1
 
         if not online:
+            if time.monotonic() - self._last_quota_fetch_mono >= 60:
+                self.refresh_quotas_and_models()
             return
 
         now_mono = time.monotonic()
@@ -2457,6 +2608,9 @@ class StudioEngine:
                 self._revision += 1
                 self._dirty_cache = True
 
+        if trajs_resp is not None:
+            PUSH.observe(activity_by_id, conv_by_id)
+
         # 按最近更新优先增量拉取（单轮最多拉取 8 个避免阻塞，剩余下轮快速补齐）
         stale.sort(key=lambda it: it[1]["lastModifiedSec"], reverse=True)
         batch_changed = False
@@ -2608,6 +2762,9 @@ class StudioEngine:
         if raw.startswith("MODEL_PLACEHOLDER_") or raw.startswith("MODEL_"):
             return {"model": raw}
 
+        raw = _helium_id(raw) or raw
+        if raw == HELIUM_ID:
+            raw += "-high"
         with self._lock:
             cached = self._model_id_to_alias.get(raw) or self._model_id_to_alias.get(raw.lower())
         if cached:
@@ -4324,6 +4481,8 @@ def _normalize_raw_model_to_app_id(
         return "gemini-4-carbon", eff or "high", None
     if "argon" in combined:
         return "gemini-4-argon", eff or "high", None
+    if "helium" in combined:
+        return HELIUM_ID, eff or "high", None
     if "hydrogen" in combined:
         return "gemini-4-hydrogen", eff or "high", None
     if "flash" in combined or "3.8" in combined:
@@ -4405,7 +4564,9 @@ def detect_conversation_active_model(
 
     req_mid, req_eff, req_planner = _normalize_raw_model_to_app_id(latest_req_raw, mmap)
     mixed_orch = saw_hydrogen and bool(seen_planners)
-    if req_mid == "orchestrator" or plan_tool_seen or mixed_orch or has_plan_execute_cfg:
+    # Earlier planner/executor steps must not override a later standalone Helium turn.
+    active_mid = req_mid or _normalize_raw_model_to_app_id(latest_gen_raw, mmap)[0]
+    if active_mid != HELIUM_ID and (req_mid == "orchestrator" or plan_tool_seen or mixed_orch or has_plan_execute_cfg):
         planner = req_planner
         detected_eff: str | None = req_eff if req_mid == "orchestrator" else None
 
@@ -4468,6 +4629,8 @@ def _orchestrator_step_label(model_raw: str | None, mmap: dict[str, str]) -> str
     if not model_raw:
         return "编排器"
     mid, _, planner = _normalize_raw_model_to_app_id(model_raw, mmap)
+    if mid == HELIUM_ID:
+        return HELIUM_TITLE
     if mid == "gemini-4-hydrogen":
         return "编排器 · 1H"
     if mid == "gemini-4-neon" or planner == "neon":
@@ -5511,7 +5674,7 @@ def _read_tail_lines(path: Path, max_bytes: int) -> list[str]:
     return chunk.decode("utf-8", errors="ignore").splitlines()
 
 
-def _extract_latest_preview_from_lines(lines: list[str]) -> str | None:
+def _extract_latest_preview_from_lines(lines: list[str], assistant_only: bool = False) -> str | None:
     for line in reversed(lines):
         if not line.strip():
             continue
@@ -5524,10 +5687,12 @@ def _extract_latest_preview_from_lines(lines: list[str]) -> str | None:
             content = (obj.get("content") or "").strip()
             if not content:
                 continue
-            cleaned = clean_preview_text(content)
+            cleaned = clean_preview_text(content, max_len=160 if assistant_only else 120)
             if cleaned:
                 return cleaned
         elif step_type == "USER_INPUT":
+            if assistant_only:
+                return None
             user_text = extract_user_text(obj.get("content") or "")
             if not user_text:
                 continue
@@ -5548,29 +5713,29 @@ class ConversationPreviewCache:
     def __init__(self, max_entries: int = 256) -> None:
         self._lock = threading.Lock()
         self._max_entries = max_entries
-        self._cache: dict[str, tuple[tuple[int, int, str], str]] = {}
+        self._cache: dict[str, tuple[tuple[int, int, str], tuple[str | None, str | None]]] = {}
 
-    def get_latest_preview(self, conv_id: str) -> str | None:
+    def get_previews(self, conv_id: str) -> tuple[str | None, str | None]:
         if not conv_id:
-            return None
+            return None, None
         logs_dir = _safe_brain_subpath(conv_id, ".system_generated", "logs")
         if logs_dir is None:
-            return None
+            return None, None
         compact_path = logs_dir / "transcript.jsonl"
         full_path = logs_dir / "transcript_full.jsonl"
         path = compact_path if compact_path.exists() else full_path
         if not path.exists():
-            return None
+            return None, None
         try:
             st = path.stat()
             sig = (int(st.st_mtime_ns), int(st.st_size), path.name)
         except OSError:
-            return None
+            return None, None
 
         with self._lock:
             cached = self._cache.get(conv_id)
             if cached is not None and cached[0] == sig:
-                return cached[1] or None
+                return cached[1]
 
         preview: str | None = None
         try:
@@ -5582,15 +5747,16 @@ class ConversationPreviewCache:
             if preview is None and st.st_size > 1024 * 1024:
                 lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
                 preview = _extract_latest_preview_from_lines(lines)
+            reply = _extract_latest_preview_from_lines(lines, assistant_only=True)
         except Exception:
-            preview = None
+            return None, None
 
         with self._lock:
-            self._cache[conv_id] = (sig, preview or "")
+            self._cache[conv_id] = (sig, (preview, reply))
             if len(self._cache) > self._max_entries:
                 oldest = next(iter(self._cache))
                 self._cache.pop(oldest, None)
-        return preview
+        return preview, reply
 
 
 PREVIEW_CACHE = ConversationPreviewCache()
@@ -5638,7 +5804,8 @@ def enrich_conversation_preview(conv: dict[str, Any]) -> None:
         if translated_title and translated_title != orig_title:
             ann["title"] = translated_title
 
-    latest = PREVIEW_CACHE.get_latest_preview(cid) if cid else None
+    latest, reply = PREVIEW_CACHE.get_previews(cid)
+    state["lastReplyPreview"] = reply if reply and not SENSITIVE.search(reply) else ""
     if latest:
         state["summary"] = latest
     elif orig_summary:
@@ -5652,6 +5819,8 @@ def enrich_conversation_preview(conv: dict[str, Any]) -> None:
         state["activityMode"] = act.get("activityMode") or ("running" if not is_idle else "idle")
         state["hasUnread"] = bool(act.get("hasUnread"))
         state["needsDecision"] = bool(act.get("needsDecision"))
+        if act.get("updatedAt"):
+            state["taskEventEpoch"] = str(act["updatedAt"])
         if act.get("attentionKind"):
             state["attentionKind"] = act["attentionKind"]
         if act.get("attentionLabel"):
@@ -5700,7 +5869,12 @@ def enrich_conversation_list_bytes(resp_bytes: bytes) -> bytes:
     return resp_bytes
 
 
+def _push_preview(cid: str) -> str | None:
+    return PREVIEW_CACHE.get_previews(cid)[1]
+
+
 STORE = LocalStore()
+PUSH = FcmPushManager(DATA_DIR, _push_preview)
 STUDIO = StudioEngine(LS_CLIENT)
 HISTORY_CACHE = TrajectoryHistoryCache()
 
@@ -6735,6 +6909,8 @@ class StreamRunManager:
                 cfg_candidates.append({k: v for k, v in primary_cfg.items() if k != "planModel"})
             if fallback_cfg:
                 cfg_candidates.append(fallback_cfg)
+        elif "helium" in model.lower():
+            return False, "桌面端未提供所选 Helium 思考强度，请刷新模型列表"
         else:
             cfg_candidates.append({})
 
@@ -8039,7 +8215,7 @@ class ConversationTelemetryEngine:
                 "estimatedAfterCompaction": post_compaction_pending,
             }
 
-        if saw_orchestrator or (saw_hydrogen and seen_planners):
+        if latest_model_label != HELIUM_TITLE and (saw_orchestrator or (saw_hydrogen and seen_planners)):
             planner = seen_planners[-1] if seen_planners else "neon"
             resolved_model_label = f"Orchestrator ({planner.capitalize()})"
         else:
@@ -8259,6 +8435,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if not self._authorized():
             return
 
+        if path == "/api/v1/push/config":
+            self._send_json(PUSH.config())
+            return
+
         if path == "/api/v1/update/check":
             force = (qs.get("force") or ["0"])[0] in ("1", "true", "True")
             if CONSOLE_BACKEND is not None:
@@ -8315,6 +8495,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/v1/studio/overview":
+            if (qs.get("force") or ["0"])[0] == "1":
+                STUDIO.refresh_quotas_and_models(force_refresh=True)
             range_id = (qs.get("range") or ["all"])[0]
             workspace = (qs.get("workspace") or ["all"])[0]
             inc_arch_raw = (qs.get("includeArchived") or ["1"])[0]
@@ -8752,6 +8934,20 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if not self._authorized():
             return
 
+        if path in ("/api/v1/push/register", "/api/v1/push/test"):
+            data, raw, too_large = self._read_json()
+            if too_large:
+                self._send_payload_too_large()
+                return
+            if not data and raw.strip() != b"{}":
+                self._send_json({"ok": False, "message": "无效的请求"}, HTTPStatus.BAD_REQUEST)
+                return
+            try:
+                self._send_json(PUSH.register(data) if path.endswith("/register") else PUSH.test(data))
+            except OSError:
+                self._send_json({"ok": False, "message": "无法保存设备"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+
         if path == "/api/v1/projects":
             data, _, too_large = self._read_json()
             if too_large:
@@ -8804,7 +9000,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(payload, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
             return
 
-        if path == "/api/v1/studio/quotas/refresh":
+        if path in ("/api/v1/studio/quotas/refresh", "/api/v1/studio/quota/refresh"):
             self._read_json()
             groups = STUDIO.refresh_quotas_and_models(force_refresh=True)
             self._send_json(
